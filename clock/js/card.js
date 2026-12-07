@@ -55,7 +55,7 @@
 
 // Bump with every card.css change: this file and the CSS must match, and both
 // are cached for months (clock.js loads this file without a version).
-var CSS_HREF = '/clock/css/card.css?v=20260923b';
+var CSS_HREF = '/clock/css/card.css?v=20261207';
 
 var KEY_DOC = 'rvry-clock-card-v2';
 var KEY_TPL = 'rvry-clock-card-templates-v2';
@@ -91,7 +91,8 @@ function strList(a) { return Array.isArray(a) ? a.filter(function (x) { return t
 var I18N = {
     en: {
         heading: 'Event card', close: 'Close', undo: 'Undo', redo: 'Redo', new_card: 'New card',
-        export: 'Export', exporting: 'Exporting…', file_type: 'File type', ft_transp: 'PNG transp.',
+        export: 'Export', exporting: 'Exporting…', copy_img: 'Copy image', copied: 'Copied to clipboard.', copy_failed: 'Could not copy the image.',
+        file_type: 'File type', ft_transp: 'PNG transp.',
         export_failed: 'This size is too large for this browser. Try a smaller one.',
         content: 'Content', f_title: 'Title', f_title_ph: 'Event name…',
         f_author: 'Author / contact', f_author_ph: 'Name or email…',
@@ -124,11 +125,14 @@ var I18N = {
         banner_desc: 'The banner size has no room for the description.',
         kind: 'Shape', ring: 'Ring', logo_hr: 'Harald Revery logo', logo_text: 'Text logo',
         logo_mtn1: 'Mountains 1', logo_mtn3: 'Mountains 2', logo_dots: 'Dotted mountain', logo_compass: 'Compass',
-        photo: 'Photo', none: 'None', zoom: 'Zoom', bg_hint: 'Drag on the card to move the photo.',
+        photo: 'Photo', none: 'None', zoom: 'Zoom', bg_color: 'Background colour', bg_blur: 'Blur', vignette: 'Vignette',
+        bg_hint: 'Drag on the card to move the photo.',
         bg_transp: 'A transparent PNG has no background.', your_image: 'Your image {n}',
         remove_image: 'Remove this image',
         remove_image_confirm: 'Remove this image from the card editor? Cards and templates that use it lose it.',
         layer_remove: 'Remove layer', layer_up: 'Move up', layer_down: 'Move down', duplicate: 'Duplicate',
+        rotate: 'Rotation', rotate_90: 'Rotate 90°', flip_h: 'Flip H', flip_v: 'Flip V', img_fx: 'Transform & effects', bg_fx: 'Effects',
+        slider_reset_hint: 'Double-click to reset',
         image_missing: 'This image is missing.',
         f_text: 'Text', text_default: 'Your text', text_hint: 'Markdown: # heading, **bold**, *italic*, - list',
         font: 'Font', add_font: 'Add a font…', remove_font: 'Remove this font',
@@ -153,7 +157,8 @@ var I18N = {
     },
     sv: {
         heading: 'Eventkort', close: 'Stäng', undo: 'Ångra', redo: 'Gör om', new_card: 'Nytt kort',
-        export: 'Exportera', exporting: 'Exporterar…', file_type: 'Filtyp', ft_transp: 'PNG transp.',
+        export: 'Exportera', exporting: 'Exporterar…', copy_img: 'Kopiera bild', copied: 'Kopierad till urklipp.', copy_failed: 'Kunde inte kopiera bilden.',
+        file_type: 'Filtyp', ft_transp: 'PNG transp.',
         export_failed: 'Storleken är för stor för den här webbläsaren. Prova en mindre.',
         content: 'Innehåll', f_title: 'Titel', f_title_ph: 'Evenemangets namn…',
         f_author: 'Avsändare / kontakt', f_author_ph: 'Namn eller e-post…',
@@ -186,11 +191,14 @@ var I18N = {
         banner_desc: 'Bannerstorleken har inte plats för beskrivningen.',
         kind: 'Form', ring: 'Ring', logo_hr: 'Harald Revery-logotyp', logo_text: 'Textlogotyp',
         logo_mtn1: 'Berg 1', logo_mtn3: 'Berg 2', logo_dots: 'Prickigt berg', logo_compass: 'Kompass',
-        photo: 'Foto', none: 'Inget', zoom: 'Zoom', bg_hint: 'Dra på kortet för att flytta fotot.',
+        photo: 'Foto', none: 'Inget', zoom: 'Zoom', bg_color: 'Bakgrundsfärg', bg_blur: 'Oskärpa', vignette: 'Vinjett',
+        bg_hint: 'Dra på kortet för att flytta fotot.',
         bg_transp: 'En transparent PNG har ingen bakgrund.', your_image: 'Din bild {n}',
         remove_image: 'Ta bort bilden',
         remove_image_confirm: 'Ta bort bilden från kortredigeraren? Kort och mallar som använder den förlorar den.',
         layer_remove: 'Ta bort lagret', layer_up: 'Flytta upp', layer_down: 'Flytta ner', duplicate: 'Duplicera',
+        rotate: 'Rotation', rotate_90: 'Rotera 90°', flip_h: 'Vänd H', flip_v: 'Vänd V', img_fx: 'Transform & effekter', bg_fx: 'Effekter',
+        slider_reset_hint: 'Dubbelklicka för att återställa',
         image_missing: 'Bilden saknas.',
         f_text: 'Text', text_default: 'Din text', text_hint: 'Markdown: # rubrik, **fet**, *kursiv*, - lista',
         font: 'Typsnitt', add_font: 'Lägg till ett typsnitt…', remove_font: 'Ta bort typsnittet',
@@ -314,20 +322,20 @@ var STYLE = {
 };
 var STD = ['graphic', 'date', 'author', 'title', 'desc'];    // default stacking order, bottom first
 var STD_TEXT = ['date', 'author', 'title', 'desc'];
-var COLOR_KEYS = ['title', 'date', 'author', 'graphic', 'body', 'accent'];
+var COLOR_KEYS = ['title', 'date', 'author', 'graphic', 'body', 'accent', 'bg'];
 
 // ==========================================================================
 // The document
 // ==========================================================================
 // Box sizes are in em of the text they sit behind.
 var BOX_DEFAULTS = { on: false, fill: '', fillOp: 0.5, blur: 0, border: 0, borderColor: '', borderOp: 1, radius: 0.3, pad: 0.6, shadow: 0, shadowOp: 0.4 };
-function blankColors() { return { title: '', date: '', author: '', graphic: '', body: '', accent: '' }; }
+function blankColors() { return { title: '', date: '', author: '', graphic: '', body: '', accent: '', bg: '' }; }
 // role: 'date' | 'author' | 'title' | 'desc' (one each) or 'text' (a text layer)
 function textDefaults(role) {
     var o = {
         id: role === 'text' ? '' : role, type: 'text', role: role, hidden: false, auto: role !== 'text',
         dx: 0, dy: 0, x: 0.25, y: 0.4, w: 0.5, h: 0,
-        size: 1, align: role === 'text' ? 'left' : '', valign: 'top', font: '', ls: 1, lh: 1,
+        size: 1, opacity: 1, align: role === 'text' ? 'left' : '', valign: 'top', font: '', ls: 1, lh: 1,
         box: clone(BOX_DEFAULTS)
     };
     if (role === 'date') o.lang = uiLang;
@@ -341,14 +349,14 @@ function graphicDefaults() {
     return { id: 'graphic', type: 'graphic', hidden: false, auto: true, dx: 0, dy: 0, x: 0.5, y: 0.5, size: 1, opacity: 1, kind: 'ring', logo: 0 };
 }
 function imageDefaults() {
-    return { id: '', type: 'image', img: '', hidden: false, x: 0.5, y: 0.5, size: 0.4, opacity: 1 };
+    return { id: '', type: 'image', img: '', hidden: false, x: 0.5, y: 0.5, size: 0.4, opacity: 1, rot: 0, flipX: false, flipY: false, radius: 0, shadow: 0, shadowOp: 0.4 };
 }
 function defaultItem(id) { return id === 'graphic' ? graphicDefaults() : textDefaults(id); }
 function lookDefaults() {
     return {
         theme: 'dark', align: 'left', fontScale: 1.5, padScale: 1, padRatio: 0,
         colors: { dark: blankColors(), light: blankColors() },
-        bg: { hidden: false, src: '', opacity: 0.3, zoom: 1, px: 0, py: 0 },
+        bg: { hidden: false, src: '', opacity: 0.3, zoom: 1, px: 0, py: 0, blur: 0, vignette: 0 },
         items: STD.map(defaultItem)
     };
 }
@@ -360,6 +368,8 @@ function docDefaults() {
 }
 var LOOK_KEYS = Object.keys(lookDefaults());
 function isCustomText(it) { return it && it.type === 'text' && it.role === 'text'; }
+function isStdItem(it) { return it && (it.type === 'graphic' || (it.type === 'text' && !isCustomText(it))); }
+function isUserLayer(it) { return it && (it.type === 'image' || isCustomText(it)); }
 
 // Take `val` where it has the same shape as `def`, else the default.
 function merge(def, val) {
@@ -406,6 +416,8 @@ function normalize(raw) {
     d.bg.zoom = clamp(d.bg.zoom, 1, 4);
     d.bg.px = clamp(d.bg.px, -1, 1);
     d.bg.py = clamp(d.bg.py, -1, 1);
+    d.bg.blur = clamp(d.bg.blur, 0, 1);
+    d.bg.vignette = clamp(d.bg.vignette, 0, 1);
     d.items = normalizeItems(raw.items);
     return d;
 }
@@ -462,6 +474,7 @@ function normText(r, role) {
     n.w = clamp(n.w, 0.02, 3);
     n.h = n.h > 0 ? clamp(n.h, 0.01, 3) : 0;
     n.size = clamp(n.size, 0.2, 5);
+    n.opacity = clamp(n.opacity, 0, 1);
     n.ls = clamp(n.ls, 0, 4);
     n.lh = clamp(n.lh, 0.5, 3);
     n.align = role === 'text' ? oneOf(n.align, ['left', 'center', 'right'], 'left') : oneOf(n.align, ['', 'left', 'center', 'right'], '');
@@ -497,6 +510,12 @@ function normImage(r) {
     n.y = clamp(n.y, -1, 2);
     n.size = clamp(n.size, 0.02, 3);
     n.opacity = clamp(n.opacity, 0, 1);
+    n.rot = clamp(n.rot, -180, 180);
+    n.flipX = !!n.flipX;
+    n.flipY = !!n.flipY;
+    n.radius = clamp(n.radius, 0, 0.5);
+    n.shadow = clamp(n.shadow, 0, 1);
+    n.shadowOp = clamp(n.shadowOp, 0, 1);
     return n;
 }
 
@@ -538,7 +557,7 @@ function pickLook(d, withTextLayers) {
 function colorsOf(d) {
     var c = d.colors[d.theme], th = THEMES[d.theme];
     var title = c.title || th.title, date = c.date || th.date;
-    return { title: title, date: date, author: c.author || date, graphic: c.graphic || title, accent: c.accent || date, body: c.body || '' };
+    return { title: title, date: date, author: c.author || date, graphic: c.graphic || title, accent: c.accent || date, body: c.body || '', bg: c.bg || th.bg };
 }
 function withAlpha(hex, a) {
     var n = parseInt(hex.slice(1), 16);
@@ -1706,8 +1725,8 @@ function drawBox(ctx, d, f, r, bx, em, textColor, k) {
     }
 }
 
-function drawOps(ctx, ops) {
-    var font = '';
+function drawOps(ctx, ops, baseAlpha) {
+    var font = '', a0 = baseAlpha === undefined ? 1 : baseAlpha;
     for (var i = 0; i < ops.length; i++) {
         var o = ops[i];
         if (o.k === 'text') {
@@ -1725,14 +1744,10 @@ function drawOps(ctx, ops) {
         } else if (o.k === 'pill') {
             ctx.save();
             ctx.fillStyle = o.color;
-            if (o.alpha !== 1) ctx.globalAlpha = o.alpha;
-            if (ctx.roundRect) {
-                ctx.beginPath();
-                ctx.roundRect(o.x, o.y, o.w, o.h, o.r);
-                ctx.fill();
-            } else {
-                ctx.fillRect(o.x, o.y, o.w, o.h);
-            }
+            if (o.alpha !== 1) ctx.globalAlpha = o.alpha * a0;
+            ctx.beginPath();
+            roundRectPath(ctx, o.x, o.y, o.w, o.h, o.r);
+            ctx.fill();
             ctx.restore();
         } else if (o.k === 'arc') {
             ctx.beginPath();
@@ -1775,13 +1790,13 @@ function drawDeco(ctx, dc, first, last) {
     }
 }
 function paintFlow(ctx, G) {
-    var FL = G.flow, placed = FL.P.placed;
+    var FL = G.flow, placed = FL.P.placed, op = G.it.opacity;
     setTracking(ctx, G.st.track);
     for (var i = 0; i < placed.length; i++) {
         var p = placed[i], b = p.b;
         ctx.save();
         ctx.translate((FL.abs ? 0 : G.x) + p.col * (FL.colW + FL.gap), p.col === 0 ? FL.y0 : G.y + p.dy);
-        drawOps(ctx, b.ops);
+        drawOps(ctx, b.ops, op);
         var dc = b.deco, next = placed[i + 1];
         if (dc && (!next || next.b.deco !== dc || next.col !== p.col)) {
             var s = i;
@@ -1792,7 +1807,7 @@ function paintFlow(ctx, G) {
     }
 }
 function paintPlain(ctx, f, G) {
-    var p = G.plain, st = G.st, y = p.base0;
+    var p = G.plain, st = G.st, y = p.base0, op = G.it.opacity;
     ctx.font = st.font;
     ctx.fillStyle = st.color;
     ctx.textAlign = p.align;
@@ -1809,10 +1824,10 @@ function paintPlain(ctx, f, G) {
         else if (p.align === 'right') { ctx.moveTo(a - sepLen, y); ctx.lineTo(a, y); }
         else                          { ctx.moveTo(a, y); ctx.lineTo(a + sepLen, y); }
         ctx.strokeStyle = st.color;
-        ctx.globalAlpha = STYLE.separatorOp;
+        ctx.globalAlpha = STYLE.separatorOp * op;
         ctx.lineWidth = Math.max(0.6, 1.2 * (small / 900));
         ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = op;
     }
 }
 function paintText(ctx, d, f, G, k, out) {
@@ -1828,6 +1843,7 @@ function paintText(ctx, d, f, G, k, out) {
     if (G.over) { out.over[it.id] = true; out.overflow = true; }
     else if (fr.y + fr.h > f.h + 0.5) out.overflow = true;
     ctx.save();
+    ctx.globalAlpha = it.opacity;
     ctx.translate(G.ox, G.oy);
     if (G.plain) paintPlain(ctx, f, G);
     else paintFlow(ctx, G);
@@ -1856,13 +1872,31 @@ function layerBox(l, a, w, h) {
     var bw = ar >= 1 ? long : long * ar, bh = ar >= 1 ? long / ar : long;
     return { x: l.x * w - bw / 2, y: l.y * h - bh / 2, w: bw, h: bh };
 }
-function paintImage(ctx, f, l, out) {
+function paintImage(ctx, f, l, k, out) {
     var a = usable(userAsset(l.img)), box = layerBox(l, a, f.w, f.h);
+    if (l.rot) box.rot = l.rot;
     out.boxes[l.id] = out.hits[l.id] = box;
     if (!a) return;
+    var cx = box.x + box.w / 2, cy = box.y + box.h / 2, small = Math.min(box.w, box.h);
+    var rad = l.radius * small;
     ctx.save();
+    ctx.translate(cx, cy);
+    if (l.rot) ctx.rotate(l.rot * Math.PI / 180);
+    if (l.shadow > 0 && l.shadowOp > 0) {
+        try {
+            var blur = l.shadow * small * 0.14;
+            var sh = shadowImage(box.w * k, box.h * k, rad * k, blur * k, blur * 0.35 * k, l.shadowOp * l.opacity);
+            ctx.drawImage(sh.c, -box.w / 2 - sh.m / k, -box.h / 2 - sh.m / k, sh.c.width / k, sh.c.height / k);
+        } catch (e) { freeShadows(); }
+    }
+    if (l.flipX || l.flipY) ctx.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
     ctx.globalAlpha = l.opacity;
-    ctx.drawImage(a.img, box.x, box.y, box.w, box.h);
+    if (rad > 0) {
+        ctx.beginPath();
+        roundRectPath(ctx, -box.w / 2, -box.h / 2, box.w, box.h, rad);
+        ctx.clip();
+    }
+    ctx.drawImage(a.img, -box.w / 2, -box.h / 2, box.w, box.h);
     ctx.restore();
 }
 function drawRing(ctx, cx, cy, R, color, clipW, clipH, opacity) {
@@ -1923,10 +1957,11 @@ function render(ctx, d, f, k, forExport) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    /* Background: a transparent PNG is empty; its preview shows plain paper. */
-    if (forExport && transparent) ctx.clearRect(0, 0, w, h);
+    /* Background: a transparent PNG is cleared (the preview shows a CSS
+       checkerboard behind the canvas, matching export 1:1). */
+    if (transparent) ctx.clearRect(0, 0, w, h);
     else {
-        ctx.fillStyle = transparent ? th.paper : th.bg;
+        ctx.fillStyle = col.bg;
         ctx.fillRect(0, 0, w, h);
     }
     /* Background photo */
@@ -1934,8 +1969,23 @@ function render(ctx, d, f, k, forExport) {
         out.boxes.bg = { x: 0, y: 0, w: w, h: h };
         if (!transparent && !d.bg.hidden) {
             var bim = usable(bgAsset(d.bg.src, forExport && Math.max(w, h) > 2560));
-            if (bim) drawCover(ctx, bim.img, w, h, d.bg);
+            if (bim) {
+                drawCover(ctx, bim.img, w, h, d.bg);
+                if (d.bg.blur > 0) {
+                    try { backdropBlur(ctx, { x: 0, y: 0, w: w, h: h }, 0, d.bg.blur * Math.min(w, h) * 0.045, k); } catch (e) { freePool(); }
+                }
+            }
         }
+    }
+    /* Background vignette */
+    if (!transparent && d.bg.vignette > 0) {
+        var vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.22, w / 2, h / 2, Math.hypot(w, h) * 0.55);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,' + (d.bg.vignette * 0.78) + ')');
+        ctx.save();
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
     }
     var SZ = baseSizes(d, f), A = autoLayout(d, f, SZ, col);
     out.pad = A.pad;
@@ -1943,7 +1993,7 @@ function render(ctx, d, f, k, forExport) {
     d.items.forEach(function (it) {
         if (it.hidden) return;
         if (it.type === 'graphic') paintGraphic(ctx, d, f, it, col, out);
-        else if (it.type === 'image') paintImage(ctx, f, it, out);
+        else if (it.type === 'image') paintImage(ctx, f, it, k, out);
         else {
             var G = textGeom(d, f, it, A, SZ, col);
             if (G) paintText(ctx, d, f, G, k, out);
@@ -2038,6 +2088,8 @@ function redo() {
     restore();
 }
 function restore() {
+    clearTimeout(commitTimer);
+    commitTimer = 0;
     doc = normalize(JSON.parse(hist[histPos]));
     if (sel && !selExists(sel)) sel = null;
     save();
@@ -2098,7 +2150,13 @@ var ICON = {
     down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/>',
-    text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'
+    check: '<path d="M5 12l5 5L20 7"/>',
+    text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>',
+    img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>',
+    rot90: '<path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    flipH: '<path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/>',
+    flipV: '<path d="M3 12h18M7 8l5-5 5 5H7zM7 16l5 5 5-5H7z"/>'
 };
 function icon(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
@@ -2127,14 +2185,18 @@ var MARKUP =
    '<h2 class="card-heading" id="card-heading" data-t="heading"></h2>' +
    '<div class="card-head-tools">' +
     '<button type="button" class="chip" data-act="new" data-t="new_card"></button>' +
+    '<span class="card-sep" aria-hidden="true"></span>' +
     '<button type="button" class="icon-btn" data-act="undo" data-t-aria="undo">' + icon('undo') + '</button>' +
     '<button type="button" class="icon-btn" data-act="redo" data-t-aria="redo">' + icon('redo') + '</button>' +
+    '<span class="card-sep" aria-hidden="true"></span>' +
     '<div class="seg-group card-filetype" role="group" data-t-aria="file_type" id="card-filetype">' +
      '<button type="button" class="seg-btn" data-ft="jpg">JPG</button>' +
      '<button type="button" class="seg-btn" data-ft="png">PNG</button>' +
      '<button type="button" class="seg-btn" data-ft="png_transp" data-t="ft_transp"></button>' +
     '</div>' +
+    '<button type="button" class="icon-btn" data-act="copy" id="card-copy" data-t-aria="copy_img">' + icon('copy') + '</button>' +
     '<button type="button" class="btn" data-variant="primary" data-act="export" id="card-export" data-t="export"></button>' +
+    '<span class="card-sep" aria-hidden="true"></span>' +
     '<button type="button" class="icon-btn" data-act="close" data-t-aria="close">' + icon('close') + '</button>' +
    '</div>' +
   '</div>' +
@@ -2216,6 +2278,8 @@ function build() {
     fileIn = $('#card-file');
     fontIn = $('#card-font-file');
     exportBtn = $('#card-export');
+    var copyBtn = $('#card-copy');
+    if (copyBtn && (!navigator.clipboard || typeof ClipboardItem === 'undefined')) copyBtn.hidden = true;
     selEl = $('#card-sel');
     coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     wire();
@@ -2293,7 +2357,7 @@ function seg(label, options, current, onPick) {
 function onOff(label, value, onPick) {
     return seg(label, [[true, t('on')], [false, t('off')]], value, onPick);
 }
-function slider(label, value, min, max, step, show, onInput, onChange) {
+function slider(label, value, min, max, step, show, onInput, onChange, defVal) {
     var out = node('span', { class: 'card-val', text: show(value) });
     var r = node('input', { type: 'range', class: 'card-range', min: min, max: max, step: step, 'aria-label': label });
     r.value = value;
@@ -2304,7 +2368,30 @@ function slider(label, value, min, max, step, show, onInput, onChange) {
         schedule();
     });
     r.addEventListener('change', function () { commit(); if (onChange) onChange(); });
+    if (typeof defVal === 'number') {
+        var resetSlider = function () {
+            if (Math.abs(parseFloat(r.value) - defVal) < 1e-6) return;
+            r.value = defVal;
+            out.textContent = show(defVal);
+            onInput(defVal);
+            commit();
+            if (onChange) onChange();
+            schedule();
+        };
+        r.title = t('slider_reset_hint');
+        out.title = t('slider_reset_hint');
+        out.classList.add('is-resettable');
+        r.addEventListener('dblclick', resetSlider);
+        out.addEventListener('dblclick', resetSlider);
+    }
     return field(label, r, out);
+}
+function pair(a, b) { return node('div', { class: 'card-grid-2' }, [a, b]); }
+function miniIcon(label, iconName, onClick, disabled) {
+    var b = node('button', { type: 'button', class: 'icon-btn card-mini', title: label, 'aria-label': label, html: icon(iconName) });
+    b.disabled = !!disabled;
+    b.addEventListener('click', onClick);
+    return b;
 }
 function colorField(label, value, isDefault, onInput, onReset) {
     var c = node('input', { type: 'color', class: 'card-color', 'aria-label': label });
@@ -2334,6 +2421,8 @@ function times(v) { return v.toFixed(2) + '×'; }
 function signed(v) { return (v > 0 ? '+' : '') + v.toFixed(2); }
 function ems(v) { return v.toFixed(2) + ' em'; }
 function emsOrOff(v) { return v > 0 ? ems(v) : t('off'); }
+function degs(v) { return Math.round(v) + '°'; }
+function pctOrOff(v) { return v > 0 ? pct(v) : t('off'); }
 function note(text, warn) { return node('p', { class: 'card-note' + (warn ? ' card-note-warn' : ''), text: text }); }
 function actionButton(label, iconName, onClick, disabled) {
     var b = node('button', { type: 'button', class: 'chip card-action', html: (iconName ? icon(iconName) : '') });
@@ -2397,22 +2486,22 @@ function renderDesign() {
     });
     fsel.value = doc.format;
     fsel.addEventListener('change', function () { doc.format = fsel.value; commit(); renderProps(); schedule(); });
-    var allAuto = doc.items.every(function (it) { return !(it.type === 'graphic' || (it.type === 'text' && !isCustomText(it))) || (it.auto && !it.dx && !it.dy); });
+    var allAuto = doc.items.every(function (it) { return !isStdItem(it) || (it.auto && !it.dx && !it.dy); });
     designEl.appendChild(node('div', { class: 'card-group' }, [
         node('h3', { class: 'card-section', text: t('card') }),
         field(t('format'), fsel),
         seg(t('theme'), [['dark', t('dark')], ['light', t('light')]], doc.theme, function (v) { doc.theme = v; renderProps(); }),
         seg(t('align'), [['left', t('left')], ['center', t('center')], ['right', t('right')]], doc.align, function (v) { doc.align = v; }),
-        slider(t('font_scale'), doc.fontScale, 0.5, 8, 0.05, times, function (v) { doc.fontScale = v; }),
-        slider(t('padding'), doc.padScale, 0, 5, 0.05, times, function (v) { doc.padScale = v; }),
-        slider(t('pad_bias'), doc.padRatio, -0.8, 0.8, 0.05, signed, function (v) { doc.padRatio = v; }),
+        slider(t('font_scale'), doc.fontScale, 0.5, 8, 0.05, times, function (v) { doc.fontScale = v; }, null, 1.5),
+        slider(t('padding'), doc.padScale, 0, 5, 0.05, times, function (v) { doc.padScale = v; }, null, 1),
+        slider(t('pad_bias'), doc.padRatio, -0.8, 0.8, 0.05, signed, function (v) { doc.padRatio = v; }, null, 0),
         node('div', { class: 'card-row' }, [actionButton(t('reset_layout'), 'reset', resetLayout, allAuto)])
     ]));
 }
 // Hand the date, author, title, description and graphic back to the
 // template's automatic layout; their looks, the text layers and images stay.
 function resetLayout() {
-    doc.items.forEach(function (it) { if (it.type === 'graphic' || (it.type === 'text' && !isCustomText(it))) toAuto(it); });
+    doc.items.forEach(function (it) { if (isStdItem(it)) toAuto(it); });
     commit();
     refreshAll();
 }
@@ -2453,11 +2542,46 @@ function setHidden(id, hidden) {
     if (id === 'bg') doc.bg.hidden = hidden;
     else itemById(id).hidden = hidden;
 }
+function layerThumb(id) {
+    var src = '';
+    if (id === 'bg') {
+        if (doc.bg.src) {
+            if (doc.bg.src.charAt(0) === 'p') {
+                var p = PHOTOS[parseInt(doc.bg.src.slice(1), 10) - 1];
+                if (p) src = p.thumb;
+            } else if (lib[doc.bg.src]) {
+                src = lib[doc.bg.src].thumb;
+            }
+        }
+        return src
+            ? node('span', { class: 'card-layer-ico is-img' }, [node('img', { src: src, alt: '' })])
+            : node('span', { class: 'card-layer-ico', html: icon('img') });
+    }
+    var it = itemById(id);
+    if (!it) return null;
+    if (it.type === 'image') {
+        src = lib[it.img] ? lib[it.img].thumb : '';
+        return src
+            ? node('span', { class: 'card-layer-ico is-img' }, [node('img', { src: src, alt: '' })])
+            : node('span', { class: 'card-layer-ico', html: icon('img') });
+    }
+    return node('span', { class: 'card-layer-ico', html: icon(it.type === 'graphic' ? 'ring' : 'text') });
+}
+function updateLayerName(id) {
+    var nameEl = $('[data-layer-id="' + id + '"] .card-layer-name', layersEl);
+    if (nameEl) nameEl.textContent = elName(id);
+    if (sel === id) {
+        var h = $('.card-props-head .card-section', propsEl);
+        if (h) h.textContent = elName(id);
+    }
+}
+var dragLayerId = null;
 function renderLayers() {
     layersEl.textContent = '';
     layerOrder().forEach(function (id) {
         var hiddenNow = ownHidden(id);
         var pick = node('button', { type: 'button', class: 'card-layer-pick', 'aria-pressed': String(sel === id) }, [
+            layerThumb(id),
             node('span', { class: 'card-layer-name', text: elName(id) })
         ]);
         pick.addEventListener('click', function () { select(sel === id ? null : id); });
@@ -2472,7 +2596,44 @@ function renderLayers() {
             if (sel === id) renderProps();
             schedule();
         });
-        layersEl.appendChild(node('li', { class: 'card-layer' + (isHidden(id) ? ' is-off' : '') + (sel === id ? ' is-sel' : '') }, [pick, eye]));
+        var li = node('li', { class: 'card-layer' + (isHidden(id) ? ' is-off' : '') + (sel === id ? ' is-sel' : ''), 'data-layer-id': id, draggable: id !== 'bg' ? 'true' : null }, [pick, eye]);
+        if (id !== 'bg') {
+            li.addEventListener('dragstart', function (e) {
+                dragLayerId = id;
+                li.classList.add('is-dragging');
+                if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); }
+            });
+            li.addEventListener('dragend', function () {
+                dragLayerId = null;
+                $$('.card-layer', layersEl).forEach(function (x) { x.classList.remove('is-dragging', 'is-drop-above', 'is-drop-below'); });
+            });
+            li.addEventListener('dragover', function (e) {
+                if (!dragLayerId || dragLayerId === id) return;
+                e.preventDefault();
+                var r = li.getBoundingClientRect(), above = e.clientY < r.top + r.height / 2;
+                li.classList.toggle('is-drop-above', above);
+                li.classList.toggle('is-drop-below', !above);
+            });
+            li.addEventListener('dragleave', function () { li.classList.remove('is-drop-above', 'is-drop-below'); });
+            li.addEventListener('drop', function (e) {
+                if (!dragLayerId || dragLayerId === id) return;
+                e.preventDefault();
+                var r = li.getBoundingClientRect(), above = e.clientY < r.top + r.height / 2;
+                var from = itemById(dragLayerId), to = itemById(id);
+                if (!from || !to) return;
+                var fi = doc.items.indexOf(from);
+                doc.items.splice(fi, 1);
+                var ti = doc.items.indexOf(to);
+                // layersEl is reversed (topmost item is at the end of doc.items)
+                doc.items.splice(above ? ti + 1 : ti, 0, from);
+                dragLayerId = null;
+                commit();
+                renderLayers();
+                renderProps();
+                schedule();
+            });
+        }
+        layersEl.appendChild(li);
     });
 }
 
@@ -2480,25 +2641,48 @@ function renderLayers() {
 function renderProps() {
     propsEl.textContent = '';
     if (!sel) { propsEl.appendChild(note(t('select_hint'))); return; }
-    var id = sel, f = fmt(), kids = [node('h3', { class: 'card-section', text: elName(id) })];
+    var id = sel, f = fmt(), headTools = [], kids = [];
+    if (id === 'bg') {
+        if (doc.bg.src && doc.fileType !== 'png_transp') {
+            headTools.push(miniIcon(t('reset_pos'), 'reset', function () {
+                doc.bg.px = 0; doc.bg.py = 0; doc.bg.zoom = 1;
+                commit(); renderProps(); schedule();
+            }, !doc.bg.px && !doc.bg.py && doc.bg.zoom === 1));
+        }
+    } else {
+        var it = itemById(id), i = doc.items.indexOf(it);
+        if (isStdItem(it)) {
+            headTools.push(miniIcon(t('reset_pos'), 'reset', function () {
+                toAuto(it); commit(); renderDesign(); renderProps(); schedule();
+            }, it.auto && !it.dx && !it.dy));
+        } else if (it.type === 'image') {
+            headTools.push(miniIcon(t('reset_pos'), 'reset', function () {
+                it.x = 0.5; it.y = 0.5; it.rot = 0; it.flipX = false; it.flipY = false;
+                commit(); renderProps(); schedule();
+            }, it.x === 0.5 && it.y === 0.5 && !it.rot && !it.flipX && !it.flipY));
+        }
+        headTools.push(miniIcon(t('layer_up'), 'up', function () { moveItem(it, 1); }, i === doc.items.length - 1));
+        headTools.push(miniIcon(t('layer_down'), 'down', function () { moveItem(it, -1); }, i === 0));
+        if (isUserLayer(it)) {
+            var maxHit = it.type === 'image' ? imageCount() >= MAX_LAYERS : customCount() >= MAX_LAYERS;
+            headTools.push(miniIcon(t('duplicate'), 'copy', function () {
+                if (it.type === 'image') duplicateImage(it); else duplicateText(it);
+            }, maxHit));
+            headTools.push(miniIcon(t('layer_remove'), 'trash', function () { removeItem(it); }));
+        }
+    }
+    kids.push(node('div', { class: 'card-props-head' }, [
+        node('h3', { class: 'card-section', text: elName(id) }),
+        headTools.length ? node('div', { class: 'card-props-tools' }, headTools) : null
+    ]));
     if (id === 'bg') bgProps(kids);
     else {
-        var it = itemById(id);
-        if (it.type === 'text') textProps(it, kids, f);
-        else if (it.type === 'graphic') graphicProps(it, kids);
-        else imageProps(it, kids);
+        var item = itemById(id);
+        if (item.type === 'text') textProps(item, kids, f);
+        else if (item.type === 'graphic') graphicProps(item, kids);
+        else imageProps(item, kids);
     }
     kids.forEach(function (k) { propsEl.appendChild(k); });
-}
-function posButton(isZero, reset) {
-    return actionButton(t('reset_pos'), 'reset', function () { reset(); commit(); renderProps(); schedule(); }, isZero);
-}
-function orderButtons(it) {
-    var i = doc.items.indexOf(it);
-    return [
-        actionButton(t('layer_up'), 'up', function () { moveItem(it, 1); }, i === doc.items.length - 1),
-        actionButton(t('layer_down'), 'down', function () { moveItem(it, -1); }, i === 0)
-    ];
 }
 function textHex(it) {
     var col = colorsOf(doc), th = THEMES[doc.theme];
@@ -2507,7 +2691,6 @@ function textHex(it) {
 }
 function textProps(it, kids, f) {
     var std = !isCustomText(it), md = isMarkdown(it), col = colorsOf(doc), cset = doc.colors[doc.theme];
-    kids.push(onOff(t('visible'), !it.hidden, function (v) { it.hidden = !v; renderLayers(); }));
     if (it.role === 'author' && !doc.author.trim()) kids.push(note(t('author_empty')));
     if (it.role === 'desc' && !doc.desc.trim()) kids.push(note(t('desc_empty')));
     if (it.role === 'desc' && it.auto && f.w / f.h > 2.6) kids.push(note(t('banner_desc'), true));
@@ -2515,7 +2698,7 @@ function textProps(it, kids, f) {
     if (!std) {
         var ta = node('textarea', { class: 'card-input card-textarea card-textarea-sm', id: 'card-in-text', rows: 5, maxlength: MAX_TEXT, 'aria-describedby': 'card-text-hint' });
         ta.value = it.text;
-        ta.addEventListener('input', function () { it.text = ta.value; commitSoon(); schedule(); renderLayers(); });
+        ta.addEventListener('input', function () { it.text = ta.value; commitSoon(); schedule(); updateLayerName(it.id); });
         ta.addEventListener('change', commit);
         kids.push(node('div', { class: 'card-field' }, [node('label', { class: 'card-label', for: 'card-in-text', text: t('f_text') }), ta,
             node('p', { class: 'card-note', id: 'card-text-hint', text: t('text_hint') })]));
@@ -2528,15 +2711,21 @@ function textProps(it, kids, f) {
     }));
     if (it.role === 'title') kids.push(onOff(t('rule'), it.rule, function (v) { it.rule = v; }));
     fontField(it, kids);
-    kids.push(slider(t('size'), it.size, 0.2, 5, 0.01, pct, function (v) { it.size = v; }));
+    kids.push(pair(
+        slider(t('size'), it.size, 0.2, 5, 0.01, pct, function (v) { it.size = v; }, null, 1),
+        slider(t('opacity'), it.opacity, 0, 1, 0.01, pct, function (v) { it.opacity = v; }, null, 1)
+    ));
     if (std) {
         var ckey = { date: 'date', title: 'title', author: 'author', desc: 'body' }[it.role];
-        kids.push(colorField(t(ckey === 'body' ? 'body_color' : 'color'), textHex(it), !cset[ckey],
-            function (v) { cset[ckey] = v; }, function () { cset[ckey] = ''; }));
-        if (md) kids.push(colorField(t('accent_color'), col.accent, !cset.accent, function (v) { cset.accent = v; }, function () { cset.accent = ''; }));
+        var c1 = colorField(t(ckey === 'body' ? 'body_color' : 'color'), textHex(it), !cset[ckey],
+            function (v) { cset[ckey] = v; }, function () { cset[ckey] = ''; });
+        if (md) kids.push(pair(c1, colorField(t('accent_color'), col.accent, !cset.accent, function (v) { cset.accent = v; }, function () { cset.accent = ''; })));
+        else kids.push(c1);
     } else {
-        kids.push(colorField(t('body_color'), textHex(it), !it.color, function (v) { it.color = v; }, function () { it.color = ''; }));
-        kids.push(colorField(t('accent_color'), it.accent || col.accent, !it.accent, function (v) { it.accent = v; }, function () { it.accent = ''; }));
+        kids.push(pair(
+            colorField(t('body_color'), textHex(it), !it.color, function (v) { it.color = v; }, function () { it.color = ''; }),
+            colorField(t('accent_color'), it.accent || col.accent, !it.accent, function (v) { it.accent = v; }, function () { it.accent = ''; })
+        ));
     }
     var aopts = [['left', t('left')], ['center', t('center')], ['right', t('right')]];
     if (std) aopts.unshift(['', t('align_auto')]);
@@ -2546,19 +2735,13 @@ function textProps(it, kids, f) {
         if (v && it.role === 'author' && it.auto) { toManual(it); renderProps(); }
     }));
     if (md) {
-        kids.push(seg(t('columns'), [[1, '1'], [2, '2'], [3, '3']], it.columns, function (v) { it.columns = v; renderProps(); }));
-        kids.push(onOff(t('justify'), it.justify, function (v) { it.justify = v; }));
+        kids.push(pair(
+            seg(t('columns'), [[1, '1'], [2, '2'], [3, '3']], it.columns, function (v) { it.columns = v; renderProps(); }),
+            onOff(t('justify'), it.justify, function (v) { it.justify = v; })
+        ));
     }
     kids.push(frameGroup(it, f));
     kids.push(boxGroup(it));
-    var row = [];
-    if (std) row.push(posButton(it.auto && !it.dx && !it.dy, function () { toAuto(it); }));
-    row = row.concat(orderButtons(it));
-    if (!std) {
-        row.push(actionButton(t('duplicate'), 'copy', function () { duplicateText(it); }, customCount() >= MAX_LAYERS));
-        row.push(actionButton(t('layer_remove'), 'trash', function () { removeItem(it); }));
-    }
-    kids.push(node('div', { class: 'card-row' }, row));
 }
 function fontField(it, kids) {
     var def = isMarkdown(it) ? 'text' : 'mono', cur = it.font || def, custom = /^f/.test(cur);
@@ -2611,30 +2794,41 @@ function frameGroup(it, f) {
             kids.push(seg(t('valign'), [['top', t('top')], ['middle', t('middle')], ['bottom', t('bottom')]], it.valign, function (v) { it.valign = v; }));
         }
     }
-    kids.push(slider(t('letter_spacing'), it.ls, 0, 4, 0.05, times, function (v) { it.ls = v; }));
-    kids.push(slider(t('line_spacing'), it.lh, 0.5, 3, 0.01, times, function (v) { it.lh = v; }));
+    kids.push(pair(
+        slider(t('letter_spacing'), it.ls, 0, 4, 0.05, times, function (v) { it.ls = v; }, null, 1),
+        slider(t('line_spacing'), it.lh, 0.5, 3, 0.01, times, function (v) { it.lh = v; }, null, 1)
+    ));
     return group('frame', t('text_box'), kids);
 }
 function boxGroup(it) {
     var bx = it.box, kids = [];
     kids.push(onOff(t('box'), bx.on, function (v) { bx.on = v; renderProps(); }));
     if (bx.on) {
-        kids.push(colorField(t('fill'), bx.fill || THEMES[doc.theme].paper, !bx.fill, function (v) { bx.fill = v; }, function () { bx.fill = ''; }));
-        kids.push(slider(t('fill_opacity'), bx.fillOp, 0, 1, 0.01, pct, function (v) { bx.fillOp = v; }));
-        kids.push(slider(t('blur'), bx.blur, 0, 3, 0.01, emsOrOff, function (v) { bx.blur = v; }));
-        kids.push(slider(t('border'), bx.border, 0, 0.5, 0.005, emsOrOff, function (v) { bx.border = v; }));
-        kids.push(colorField(t('border_color'), bx.borderColor || textHex(it), !bx.borderColor, function (v) { bx.borderColor = v; }, function () { bx.borderColor = ''; }));
-        kids.push(slider(t('border_opacity'), bx.borderOp, 0, 1, 0.01, pct, function (v) { bx.borderOp = v; }));
-        kids.push(slider(t('radius'), bx.radius, 0, 3, 0.01, ems, function (v) { bx.radius = v; }));
-        kids.push(slider(t('box_pad'), bx.pad, 0, 3, 0.01, ems, function (v) { bx.pad = v; }));
-        kids.push(slider(t('shadow'), bx.shadow, 0, 3, 0.01, emsOrOff, function (v) { bx.shadow = v; }));
-        kids.push(slider(t('shadow_opacity'), bx.shadowOp, 0, 1, 0.01, pct, function (v) { bx.shadowOp = v; }));
+        kids.push(pair(
+            colorField(t('fill'), bx.fill || THEMES[doc.theme].paper, !bx.fill, function (v) { bx.fill = v; }, function () { bx.fill = ''; }),
+            colorField(t('border_color'), bx.borderColor || textHex(it), !bx.borderColor, function (v) { bx.borderColor = v; }, function () { bx.borderColor = ''; })
+        ));
+        kids.push(pair(
+            slider(t('fill_opacity'), bx.fillOp, 0, 1, 0.01, pct, function (v) { bx.fillOp = v; }, null, 0.5),
+            slider(t('blur'), bx.blur, 0, 3, 0.01, emsOrOff, function (v) { bx.blur = v; }, null, 0)
+        ));
+        kids.push(pair(
+            slider(t('border'), bx.border, 0, 0.5, 0.005, emsOrOff, function (v) { bx.border = v; }, null, 0),
+            slider(t('border_opacity'), bx.borderOp, 0, 1, 0.01, pct, function (v) { bx.borderOp = v; }, null, 1)
+        ));
+        kids.push(pair(
+            slider(t('radius'), bx.radius, 0, 3, 0.01, ems, function (v) { bx.radius = v; }, null, 0.3),
+            slider(t('box_pad'), bx.pad, 0, 3, 0.01, ems, function (v) { bx.pad = v; }, null, 0.6)
+        ));
+        kids.push(pair(
+            slider(t('shadow'), bx.shadow, 0, 3, 0.01, emsOrOff, function (v) { bx.shadow = v; }, null, 0),
+            slider(t('shadow_opacity'), bx.shadowOp, 0, 1, 0.01, pct, function (v) { bx.shadowOp = v; }, null, 0.4)
+        ));
     }
     return group('box', t('box'), kids);
 }
 function graphicProps(it, kids) {
     var col = colorsOf(doc), cset = doc.colors[doc.theme];
-    kids.push(onOff(t('visible'), !it.hidden, function (v) { it.hidden = !v; renderLayers(); }));
     var ksel = node('select', { class: 'card-select', 'aria-label': t('kind') });
     ksel.appendChild(node('option', { value: 'ring', text: t('ring') }));
     LOGOS.forEach(function (lg, i) { ksel.appendChild(node('option', { value: 'logo' + i, text: t(lg.name) })); });
@@ -2646,32 +2840,58 @@ function graphicProps(it, kids) {
         schedule();
     });
     kids.push(field(t('kind'), ksel));
-    kids.push(slider(t('size'), it.size, 0.2, 4, 0.01, pct, function (v) { it.size = v; }));
-    kids.push(slider(t('opacity'), it.opacity, 0, 1, 0.01, pct, function (v) { it.opacity = v; }));
+    kids.push(pair(
+        slider(t('size'), it.size, 0.2, 5, 0.01, pct, function (v) { it.size = v; }, null, 1),
+        slider(t('opacity'), it.opacity, 0, 1, 0.01, pct, function (v) { it.opacity = v; }, null, 1)
+    ));
     kids.push(colorField(t('color'), col.graphic, !cset.graphic, function (v) { cset.graphic = v; }, function () { cset.graphic = ''; }));
-    kids.push(node('div', { class: 'card-row' }, [posButton(it.auto && !it.dx && !it.dy, function () { toAuto(it); })].concat(orderButtons(it))));
 }
 function imageProps(l, kids) {
     if (!lib[l.img] && libraryLoaded) kids.push(note(t('image_missing'), true));
-    kids.push(onOff(t('visible'), !l.hidden, function (v) { l.hidden = !v; renderLayers(); }));
-    kids.push(slider(t('size'), l.size, 0.02, 2, 0.005, pct, function (v) { l.size = v; }));
-    kids.push(slider(t('opacity'), l.opacity, 0, 1, 0.01, pct, function (v) { l.opacity = v; }));
-    kids.push(node('div', { class: 'card-row' }, [posButton(l.x === 0.5 && l.y === 0.5, function () { l.x = 0.5; l.y = 0.5; })]
-        .concat(orderButtons(l))
-        .concat([actionButton(t('layer_remove'), 'trash', function () { removeItem(l); })])));
+    kids.push(pair(
+        slider(t('size'), l.size, 0.02, 3, 0.005, pct, function (v) { l.size = v; }, null, 0.4),
+        slider(t('opacity'), l.opacity, 0, 1, 0.01, pct, function (v) { l.opacity = v; }, null, 1)
+    ));
+    var flipH = actionButton(t('flip_h'), 'flipH', function () { l.flipX = !l.flipX; commit(); renderProps(); schedule(); });
+    var flipV = actionButton(t('flip_v'), 'flipV', function () { l.flipY = !l.flipY; commit(); renderProps(); schedule(); });
+    flipH.setAttribute('aria-pressed', String(!!l.flipX));
+    flipV.setAttribute('aria-pressed', String(!!l.flipY));
+    kids.push(group('imgfx', t('img_fx'), [
+        slider(t('rotate'), l.rot, -180, 180, 1, degs, function (v) { l.rot = v; }, null, 0),
+        node('div', { class: 'card-row' }, [
+            actionButton(t('rotate_90'), 'rot90', function () {
+                l.rot = ((Math.round(l.rot / 90) * 90 + 90 + 180) % 360) - 180;
+                if (l.rot === -180) l.rot = 180;
+                commit(); renderProps(); schedule();
+            }),
+            flipH,
+            flipV
+        ]),
+        slider(t('radius'), l.radius, 0, 0.5, 0.005, pctOrOff, function (v) { l.radius = v; }, null, 0),
+        pair(
+            slider(t('shadow'), l.shadow, 0, 1, 0.01, pctOrOff, function (v) { l.shadow = v; }, null, 0),
+            slider(t('shadow_opacity'), l.shadowOp, 0, 1, 0.01, pct, function (v) { l.shadowOp = v; }, null, 0.4)
+        )
+    ]));
 }
 function bgProps(kids) {
-    var bg = doc.bg;
-    if (doc.fileType === 'png_transp') kids.push(note(t('bg_transp'), true));
+    var bg = doc.bg, col = colorsOf(doc), cset = doc.colors[doc.theme];
+    if (doc.fileType === 'png_transp') { kids.push(note(t('bg_transp'), true)); return; }
+    kids.push(colorField(t('bg_color'), col.bg, !cset.bg, function (v) { cset.bg = v; }, function () { cset.bg = ''; }));
     var strip = node('div', { class: 'card-thumbs', role: 'group', 'aria-label': t('photo') });
     propsThumbs(strip);
     kids.push(field(t('photo'), strip));
     if (bg.src) {
-        kids.push(slider(t('opacity'), bg.opacity, 0, 1, 0.01, pct, function (v) { bg.opacity = v; }));
-        kids.push(slider(t('zoom'), bg.zoom, 1, 4, 0.01, times, function (v) { bg.zoom = v; }));
+        kids.push(pair(
+            slider(t('opacity'), bg.opacity, 0, 1, 0.01, pct, function (v) { bg.opacity = v; }, null, 0.3),
+            slider(t('zoom'), bg.zoom, 1, 4, 0.01, times, function (v) { bg.zoom = v; }, null, 1)
+        ));
         kids.push(note(t('bg_hint')));
-        kids.push(node('div', { class: 'card-row' }, [posButton(!bg.px && !bg.py, function () { bg.px = 0; bg.py = 0; })]));
     }
+    var fx = [];
+    if (bg.src) fx.push(slider(t('bg_blur'), bg.blur, 0, 1, 0.01, pctOrOff, function (v) { bg.blur = v; }, null, 0));
+    fx.push(slider(t('vignette'), bg.vignette, 0, 1, 0.01, pctOrOff, function (v) { bg.vignette = v; }, null, 0));
+    kids.push(group('bgfx', t('bg_fx'), fx.length === 2 ? [pair(fx[0], fx[1])] : fx));
 }
 function moveItem(it, dir) {
     var i = doc.items.indexOf(it), j = i + dir;
@@ -2685,7 +2905,7 @@ function moveItem(it, dir) {
 }
 function removeItem(it) {
     var i = doc.items.indexOf(it);
-    if (i < 0 || !(it.type === 'image' || isCustomText(it))) return;
+    if (i < 0 || !isUserLayer(it)) return;
     doc.items.splice(i, 1);
     select(null);
     commit();
@@ -2707,6 +2927,17 @@ function duplicateText(it) {
     c.id = newId('t');
     c.y = clamp(c.y + 0.04, -1, 2);
     doc.items.splice(doc.items.indexOf(it) + 1, 0, normText(c, 'text'));
+    commit();
+    select(c.id);
+    syncUndo();
+}
+function duplicateImage(l) {
+    if (imageCount() >= MAX_LAYERS) return;
+    var c = clone(l);
+    c.id = newId('l');
+    c.x = clamp(c.x + 0.03, -1, 2);
+    c.y = clamp(c.y + 0.03, -1, 2);
+    doc.items.splice(doc.items.indexOf(l) + 1, 0, normImage(c));
     commit();
     select(c.id);
     syncUndo();
@@ -2799,6 +3030,8 @@ function drawPreview() {
     if (!isOpen) return;
     var f = fmt();
     if (!fitFrame(f)) return;
+    canvas.classList.toggle('is-transp', doc.fileType === 'png_transp');
+    canvas.dataset.cardTheme = doc.theme;
     lastLayout = render(canvas.getContext('2d'), doc, f, previewK, false);
     var it = sel && sel !== 'bg' ? itemById(sel) : null;
     showBox(selEl, sel ? lastLayout.boxes[sel] : null);
@@ -2811,27 +3044,41 @@ function drawPreview() {
     if (bannerHidesDesc(f)) warn = t('banner_desc');
     else if (Object.keys(lastLayout.over).length) warn = t('warn_frame');
     else if (lastLayout.overflow) warn = t('warn_overflow');
-    hint.textContent = warn || t(coarse ? 'hint_touch' : 'hint_drag');
-    hint.classList.toggle('card-warn', !!warn);
+    hint.textContent = flashMsg || warn || t(coarse ? 'hint_touch' : 'hint_drag');
+    hint.classList.toggle('card-warn', !flashMsg && !!warn);
 }
 function bannerHidesDesc(f) {
     var M = itemOf(doc, 'desc');
     return f.w / f.h > 2.6 && doc.desc.trim() && !M.hidden && M.auto;
 }
 function showBox(el, b) {
-    if (!b) { el.hidden = true; return; }
+    if (!b) { el.hidden = true; el.style.transform = ''; return; }
     el.hidden = false;
     el.style.left = (b.x * cssScale) + 'px';
     el.style.top = (b.y * cssScale) + 'px';
     el.style.width = Math.max(4, b.w * cssScale) + 'px';
     el.style.height = Math.max(4, b.h * cssScale) + 'px';
+    el.style.transform = b.rot ? 'rotate(' + b.rot + 'deg)' : '';
+    if (el === selEl) {
+        el.classList.toggle('is-top', b.y * cssScale < 28);
+        $('#card-sel-name').style.transform = b.rot ? 'rotate(' + (-b.rot) + 'deg)' : '';
+    }
 }
 
 function toCard(e) {
     var r = canvas.getBoundingClientRect(), f = fmt();
     return { x: (e.clientX - r.left) / r.width * f.w, y: (e.clientY - r.top) / r.height * f.h };
 }
-function inBox(p, b, tol) { return p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol; }
+function inBox(p, b, tol) {
+    var px = p.x, py = p.y;
+    if (b.rot) {
+        var cx = b.x + b.w / 2, cy = b.y + b.h / 2, rad = -b.rot * Math.PI / 180;
+        var dx = px - cx, dy = py - cy, c = Math.cos(rad), s = Math.sin(rad);
+        px = cx + dx * c - dy * s;
+        py = cy + dx * s + dy * c;
+    }
+    return px >= b.x - tol && px <= b.x + b.w + tol && py >= b.y - tol && py <= b.y + b.h + tol;
+}
 // The topmost element under the point (the ring only on its ring).
 function hitTest(p) {
     if (!lastLayout) return null;
@@ -2848,10 +3095,23 @@ function hitTest(p) {
     }
     return null;
 }
+function stageCursor(onHandle) {
+    if (onHandle) return '';
+    return hoverId ? 'move' : (sel === 'bg' && doc.bg.src ? 'grab' : '');
+}
+function hitSelect(p) {
+    var hit = hitTest(p);
+    // The selected element wins inside its own box, so an image under the
+    // text (or a big description box) can still be dragged once selected.
+    var sb = sel && sel !== 'bg' && lastLayout && lastLayout.hits[sel];
+    if (sb && !sb.ring && inBox(p, sb, 0)) return sel;
+    return hit;
+}
 function select(id) {
     sel = id && selExists(id) ? id : null;
     if (sel && tab !== 'layers') setTab('layers');
     frame.classList.toggle('has-sel', !!sel);
+    if (!drag) frame.style.cursor = stageCursor(false);
     renderLayers();
     renderProps();
     schedule();
@@ -2883,13 +3143,24 @@ function beginMove(id) {
     if (it && it.auto) toManual(it);
     return posOf(id);
 }
-// Snap the dragged box's edges or middle to the margins and the centre lines.
-function snapLines(f) {
+// Snap the dragged box's edges or middle to the margins, centre lines,
+// card edges, and other visible elements.
+function snapLines(f, excludeId) {
     var P = lastLayout.pad;
-    return { x: [P.x, f.w / 2, f.w - P.x], y: [P.y, f.h / 2, f.h - P.y] };
+    var xs = [0, P.x, f.w / 2, f.w - P.x, f.w];
+    var ys = [0, P.y, f.h / 2, f.h - P.y, f.h];
+    var B = lastLayout.boxes;
+    Object.keys(B).forEach(function (id) {
+        if (id === 'bg' || id === excludeId) return;
+        var b = B[id];
+        if (!b) return;
+        xs.push(b.x, b.x + b.w / 2, b.x + b.w);
+        ys.push(b.y, b.y + b.h / 2, b.y + b.h);
+    });
+    return { x: xs, y: ys };
 }
-function snap(box, dx, dy) {
-    var f = fmt(), S = snapLines(f), thr = 7 / cssScale, res = { dx: dx, dy: dy, gx: null, gy: null };
+function snap(box, dx, dy, excludeId) {
+    var f = fmt(), S = snapLines(f, excludeId), thr = 7 / cssScale, res = { dx: dx, dy: dy, gx: null, gy: null };
     function best(start, size, lines, delta) {
         var hit = null;
         [start, start + size / 2, start + size].forEach(function (edge) {
@@ -2935,7 +3206,7 @@ function applyResize(dr, dx, dy, free) {
         it.size = it.type === 'image' ? clamp(dr.size0 * d1 / d0, 0.02, 3) : clamp(dr.size0 * d1 / d0, 0.2, 5);
         return { gx: null, gy: null };
     }
-    var F = dr.fr, h = dr.h, S = snapLines(f), thr = 7 / cssScale, g = { gx: null, gy: null };
+    var F = dr.fr, h = dr.h, S = snapLines(f, dr.id), thr = 7 / cssScale, g = { gx: null, gy: null };
     function snapTo(v, lines, axis) {
         if (free) return v;
         for (var i = 0; i < lines.length; i++) if (Math.abs(lines[i] - v) < thr) { g[axis] = lines[i]; return lines[i]; }
@@ -2961,11 +3232,7 @@ function onPointerDown(e) {
     if (handle && sel && sel !== 'bg' && lastLayout.boxes[sel]) {
         drag = { id: sel, resize: true, h: handle.dataset.h, x0: p.x, y0: p.y, moved: false };
     } else {
-        var hit = hitTest(p);
-        // The selected element wins inside its own box, so an image under the
-        // text (or a big description box) can still be dragged once selected.
-        var sb = sel && sel !== 'bg' && lastLayout.hits[sel];
-        if (sb && !sb.ring && inBox(p, sb, 0)) hit = sel;
+        var hit = hitSelect(p);
         if (!hit && !(sel === 'bg' && doc.bg.src)) { if (sel) select(null); return; }
         var id = hit || 'bg';
         if (id !== sel) select(id);
@@ -2979,14 +3246,18 @@ function onPointerDown(e) {
 function onPointerMove(e) {
     if (!drag) {
         if (e.pointerType !== 'mouse') return;
-        var hv = hitTest(toCard(e));
-        if (hv !== hoverId) { hoverId = hv; frame.style.cursor = hv ? 'move' : (sel === 'bg' && doc.bg.src ? 'grab' : ''); schedule(); }
+        var onHandle = e.target.closest && e.target.closest('.card-handle');
+        var hv = onHandle ? null : hitTest(toCard(e));
+        if (hv !== hoverId) { hoverId = hv; schedule(); }
+        var cur = stageCursor(onHandle);
+        if (frame.style.cursor !== cur) frame.style.cursor = cur;
         return;
     }
     var p = toCard(e), dx = p.x - drag.x0, dy = p.y - drag.y0, g;
     if (!drag.moved) {
         if (Math.hypot(dx, dy) * cssScale < 3) return;
         drag.moved = true;
+        if (drag.id === 'bg') frame.style.cursor = 'grabbing';
         if (drag.resize) beginResize(drag);
         else {
             var b = lastLayout.boxes[drag.id];
@@ -2996,7 +3267,11 @@ function onPointerMove(e) {
     }
     if (drag.resize) g = applyResize(drag, dx, dy, e.altKey);
     else {
-        g = drag.id !== 'bg' && drag.box && !e.altKey ? snap(drag.box, dx, dy) : { dx: dx, dy: dy, gx: null, gy: null };
+        if (e.shiftKey) {
+            if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+            else dx = 0;
+        }
+        g = drag.id !== 'bg' && drag.box && !e.altKey ? snap(drag.box, dx, dy, drag.id) : { dx: dx, dy: dy, gx: null, gy: null };
         applyMove(drag.id, drag.start, g.dx, g.dy);
     }
     showGuides(g.gx, g.gy);
@@ -3006,6 +3281,7 @@ function onPointerUp() {
     if (!drag) return;
     var moved = drag.moved;
     drag = null;
+    frame.style.cursor = stageCursor(false);
     showGuides(null, null);
     if (moved) { commit(); renderDesign(); renderProps(); }
 }
@@ -3122,48 +3398,87 @@ function slug(s) {
     return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
         .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'event';
 }
-var exporting = false;
-function exportCard() {
-    if (exporting) return;
-    commit();
-    exporting = true;
-    exportBtn.disabled = true;
-    exportBtn.textContent = t('exporting');
-    var d = clone(doc), f = findFormat(d.format), c = null;
-    // Wait for the fonts and every image (a texture switched on a moment ago
-    // used to be missing from the file).
-    Promise.all([fontsReady(), ensureAssets(d, f)]).then(function () {
+var exporting = false, flashMsg = '', flashTimer = 0, copyIconTimer = 0;
+function flashHint(msg) {
+    clearTimeout(flashTimer);
+    flashMsg = msg;
+    schedule();
+    flashTimer = setTimeout(function () { flashMsg = ''; schedule(); }, 2200);
+}
+function renderToBlob(d, f, mime, quality) {
+    var c = null;
+    return Promise.all([fontsReady(), ensureAssets(d, f)]).then(function () {
         c = document.createElement('canvas');
         c.width = f.w;
         c.height = f.h;
         var ctx = c.getContext('2d');
         if (!ctx || c.width !== f.w || c.height !== f.h) throw new Error('canvas');
         render(ctx, d, f, 1, true);
-        var type = d.fileType === 'jpg' ? 'image/jpeg' : 'image/png';
         return new Promise(function (resolve) {
-            if (c.toBlob) c.toBlob(resolve, type, 0.92);
+            if (c.toBlob) c.toBlob(resolve, mime, quality);
             else resolve(null);
         }).then(function (blob) {
             // A canvas over the browser's size limit gives no blob at all.
             if (!blob || !blob.size) throw new Error('blob');
-            var date = parseIso(d.date);
-            var name = date.getFullYear() + '_' + pad(date.getMonth() + 1) + '_' + pad(date.getDate()) + '_' + slug(d.title) + (type === 'image/jpeg' ? '.jpg' : '.png');
-            // An object URL for the download link: no image is shown from
-            // it, so the CSP's img-src does not apply, and a large PNG as a
-            // data: URL can fail to download.
-            var url = URL.createObjectURL(blob), a = document.createElement('a');
-            a.href = url;
-            a.download = name;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+            return blob;
         });
+    }).then(function (blob) {
+        freeCanvas(c);
+        freeBlur();
+        return blob;
+    }, function (err) {
+        freeCanvas(c);
+        freeBlur();
+        throw err;
+    });
+}
+function copyCard() {
+    if (exporting || !navigator.clipboard || typeof ClipboardItem === 'undefined') return;
+    commit();
+    exporting = true;
+    var btn = $('#card-copy'), d = clone(doc), f = findFormat(d.format);
+    if (btn) btn.disabled = true;
+    renderToBlob(d, f, 'image/png').then(function (blob) {
+        return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    }).then(function () {
+        flashHint(t('copied'));
+        if (btn) {
+            clearTimeout(copyIconTimer);
+            btn.innerHTML = icon('check');
+            copyIconTimer = setTimeout(function () { if (btn) btn.innerHTML = icon('copy'); }, 1800);
+        }
+    }, function () {
+        flashHint(t('copy_failed'));
+    }).then(function () {
+        exporting = false;
+        if (btn) btn.disabled = false;
+    });
+}
+function exportCard() {
+    if (exporting) return;
+    commit();
+    exporting = true;
+    exportBtn.disabled = true;
+    exportBtn.textContent = t('exporting');
+    var d = clone(doc), f = findFormat(d.format), type = d.fileType === 'jpg' ? 'image/jpeg' : 'image/png';
+    // Wait for the fonts and every image (a texture switched on a moment ago
+    // used to be missing from the file).
+    renderToBlob(d, f, type, 0.92).then(function (blob) {
+        var date = parseIso(d.date);
+        var name = date.getFullYear() + '_' + pad(date.getMonth() + 1) + '_' + pad(date.getDate()) + '_' + slug(d.title) + (type === 'image/jpeg' ? '.jpg' : '.png');
+        // An object URL for the download link: no image is shown from
+        // it, so the CSP's img-src does not apply, and a large PNG as a
+        // data: URL can fail to download.
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }).catch(function () {
         alert(t('export_failed'));
     }).then(function () {
-        freeCanvas(c);
-        freeBlur();
         exporting = false;
         exportBtn.disabled = false;
         exportBtn.textContent = t('export');
@@ -3173,13 +3488,15 @@ function exportCard() {
 // ==========================================================================
 // Open / close and wiring
 // ==========================================================================
-var returnFocus = null, downOnBackdrop = false;
+var returnFocus = null, downOnBackdrop = false, closeTimer = 0;
 function open() {
     build();
     uiLang = root.lang === 'sv' ? 'sv' : 'en';
     if (langApplied !== uiLang) applyLang();
     if (!doc) loadState();
     if (isOpen) return;
+    clearTimeout(closeTimer);
+    closeTimer = 0;
     returnFocus = document.activeElement;
     calView = null;
     libraryLoaded = false;          // read the images again: another tab may have added some
@@ -3193,6 +3510,7 @@ function open() {
         // Text measured before a font arrived is laid out again.
         fontsReady().then(function () { fontEpoch++; schedule(); });
         loadFonts().then(function () { fontsLoaded = true; fontsChanged(); schedule(); });
+        if (imageIds.length) loadLibrary().then(function () { if (isOpen) { renderLayers(); if (sel === 'bg' || (sel && itemById(sel) && itemById(sel).type === 'image')) renderProps(); } });
         inTitle.focus({ preventScroll: true });
     });
 }
@@ -3203,6 +3521,8 @@ function close() {
     drag = null;
     overlayEl.classList.remove('active');
     freeBlur();
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () { if (!isOpen) overlayEl.hidden = true; }, 380);
     if (returnFocus && returnFocus.focus) returnFocus.focus({ preventScroll: true });
 }
 function isTyping(el) {
@@ -3229,6 +3549,7 @@ function wire() {
         if (act === 'close') close();
         else if (act === 'undo') undo();
         else if (act === 'redo') redo();
+        else if (act === 'copy') copyCard();
         else if (act === 'export') exportCard();
         else if (act === 'add-layer') { fileMode = 'layer'; fileIn.click(); }
         else if (act === 'add-text') addText();
@@ -3255,10 +3576,14 @@ function wire() {
 
     function bindText(input, key) {
         input.addEventListener('input', function () {
+            var wasEmpty = !doc[key].trim();
             doc[key] = input.value;
             commitSoon();
             schedule();
-            if ((key === 'author' || key === 'desc') && built) renderLayers();
+            if ((key === 'author' || key === 'desc') && built) {
+                renderLayers();
+                if (sel === key && wasEmpty !== !doc[key].trim()) renderProps();
+            }
         });
         input.addEventListener('change', commit);
     }
@@ -3279,10 +3604,15 @@ function wire() {
     frame.addEventListener('pointermove', onPointerMove);
     frame.addEventListener('pointerup', onPointerUp);
     frame.addEventListener('pointercancel', onPointerUp);
-    frame.addEventListener('pointerleave', function () { if (hoverId && !drag) { hoverId = null; schedule(); } });
+    frame.addEventListener('pointerleave', function () {
+        if (!drag) {
+            frame.style.cursor = '';
+            if (hoverId) { hoverId = null; schedule(); }
+        }
+    });
     frame.addEventListener('dblclick', function (e) {
         if (e.target.closest('.card-handle')) return;
-        var hit = hitTest(toCard(e)) || (sel === 'bg' ? 'bg' : null);
+        var hit = hitSelect(toCard(e)) || (sel === 'bg' ? 'bg' : null);
         if (hit) resetPosition(hit);
     });
 
@@ -3338,8 +3668,17 @@ function wire() {
         if (typing) return;
         if (mod && !e.altKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
         if (mod && !e.altKey && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
-        // Nudging and deleting act on the selection only while the preview
-        // or the layer list has focus, never on a focused slider or button.
+        if (mod && !e.altKey && (e.key === 'd' || e.key === 'D')) {
+            var dup = sel && sel !== 'bg' && itemById(sel);
+            if (isUserLayer(dup)) {
+                e.preventDefault();
+                if (dup.type === 'image') duplicateImage(dup);
+                else duplicateText(dup);
+            }
+            return;
+        }
+        // Nudging, reordering and deleting act on the selection only while the
+        // preview or the layer list has focus, never on a focused slider or button.
         if (mod || e.altKey || !sel || !(e.target === frame || e.target.closest('.card-layer-pick'))) return;
         var arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         var it = sel !== 'bg' && itemById(sel);
@@ -3350,7 +3689,10 @@ function wire() {
             commitSoon();
             if (wasAuto) { renderDesign(); renderProps(); }
             schedule();
-        } else if ((e.key === 'Delete' || e.key === 'Backspace') && it && (it.type === 'image' || isCustomText(it))) {
+        } else if ((e.key === '[' || e.key === ']') && it) {
+            e.preventDefault();
+            moveItem(it, e.key === ']' ? 1 : -1);
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && isUserLayer(it)) {
             e.preventDefault();
             removeItem(it);
             frame.focus({ preventScroll: true });
