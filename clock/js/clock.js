@@ -112,8 +112,11 @@
     // Settings
     // ======================================================================
     var FACES = ['ring', 'hourglass', 'mono', 'analog', 'celestial'];
+    var ANALOG_STYLES = ['classic', 'artdeco', 'nautical', 'scifi', 'minimalist', 'gothic'];
     var DEFAULTS = {
         face: 'ring',
+        analogDial: 'classic',  // classic | artdeco | nautical | scifi | minimalist | gothic
+        analogHands: 'classic', // classic | artdeco | nautical | scifi | minimalist | gothic
         theme: 'auto',       // auto | dark | light | sepia | custom
         format: '24',        // 24 | 12
         seconds: true,
@@ -145,6 +148,8 @@
         }
         s = Object.assign({}, DEFAULTS, s);
         if (FACES.indexOf(s.face) < 0) s.face = DEFAULTS.face;
+        if (ANALOG_STYLES.indexOf(s.analogDial) < 0) s.analogDial = DEFAULTS.analogDial;
+        if (ANALOG_STYLES.indexOf(s.analogHands) < 0) s.analogHands = DEFAULTS.analogHands;
         if (['auto', 'dark', 'light', 'sepia', 'custom'].indexOf(s.theme) < 0) s.theme = 'auto';
         if (!HEX.test(s.customBg)) s.customBg = DEFAULTS.customBg;
         if (!HEX.test(s.customInk)) s.customInk = DEFAULTS.customInk;
@@ -216,6 +221,9 @@
             add_photo: 'Add a photo', remove_photo: 'Remove this photo', photo_n: 'Photo {n}', your_photo: 'Your photo',
             photo_failed: 'That image could not be read.',
             face_ring: 'Ring', face_hourglass: 'Hourglass', face_mono: 'Mono', face_analog: 'Analog', face_celestial: 'Celestial',
+            analog_style: 'Analog style', analog_dial: 'Dial', analog_hands: 'Hands',
+            style_classic: 'Classic', style_artdeco: 'Art Deco', style_nautical: 'Nautical',
+            style_scifi: 'Sci-Fi', style_minimalist: 'Minimalist', style_gothic: 'Gothic',
             set_timer: 'Set a timer', make_card: 'Create an event card',
             perf: 'Performance', perf_full: 'Full', perf_low: 'Low',
             perf_low_hint: 'Less motion and no blur: easier on older devices and the battery',
@@ -249,6 +257,9 @@
             add_photo: 'Lägg till ett foto', remove_photo: 'Ta bort fotot', photo_n: 'Foto {n}', your_photo: 'Ditt foto',
             photo_failed: 'Bilden kunde inte läsas.',
             face_ring: 'Ring', face_hourglass: 'Timglas', face_mono: 'Mono', face_analog: 'Analog', face_celestial: 'Himmelsk',
+            analog_style: 'Analog stil', analog_dial: 'Tavla', analog_hands: 'Visare',
+            style_classic: 'Klassisk', style_artdeco: 'Art Déco', style_nautical: 'Nautisk',
+            style_scifi: 'Sci-Fi', style_minimalist: 'Minimalist', style_gothic: 'Gotisk',
             set_timer: 'Ställ in en timer', make_card: 'Skapa ett eventkort',
             perf: 'Prestanda', perf_full: 'Full', perf_low: 'Låg',
             perf_low_hint: 'Mindre rörelse och ingen oskärpa: skonsammare mot äldre enheter och batteriet',
@@ -390,19 +401,645 @@
         arc.style.strokeDasharray = RING_C;
         arc.style.strokeDashoffset = RING_C;
     }
-    function buildAnalog() {
-        var ticks = $('#analog-ticks'), nums = $('#analog-numerals');
-        for (var i = 0; i < 60; i++) {
-            var hour = i % 5 === 0, a = i * 6 * Math.PI / 180, r1 = hour ? 78 : 82, r2 = 86;
+    // --- Analog dial & hands ------------------------------------------------
+    var ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+    var ROMAN_NAUT = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+    var builtAnalogDial = null, builtAnalogHands = null, lastSkyDraw = 0;
+
+    // Live astronomical sky chart for the Nautical dial (sidereal rotation + Sun/Moon)
+    var NAUT_R_IN = 18, NAUT_R_OUT = 49.5, NAUT_K = (NAUT_R_OUT - NAUT_R_IN) / 113.5;
+    var NAUT_CONST = [
+        { s: [[11.062,61.75,1.8],[11.031,56.38,2.4],[11.897,53.69,2.4],[12.257,57.03,3.3],[12.900,55.96,1.8],[13.399,54.93,2.2],[13.792,49.31,1.9]], l: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]] },
+        { s: [[0.153,59.15,2.3],[0.675,56.54,2.2],[0.945,60.72,2.2],[1.430,60.24,2.7],[1.904,63.67,3.4]], l: [[0,1],[1,2],[2,3],[3,4]] },
+        { s: [[5.919,7.41,0.5],[5.418,6.35,1.6],[5.679,-1.94,1.7],[5.604,-1.20,1.7],[5.533,-0.30,1.9],[5.796,-9.67,2.1],[5.242,-8.20,0.1]], l: [[0,1],[0,2],[1,4],[2,3],[3,4],[2,5],[4,6]] },
+        { s: [[20.690,45.28,1.25],[20.370,40.26,2.2],[20.770,33.97,2.5],[19.749,45.13,2.9],[19.512,27.96,3.1]], l: [[0,1],[1,2],[1,3],[1,4]] },
+        { s: [[18.616,38.78,0.03],[18.834,33.36,3.5],[18.982,32.69,3.2],[18.746,37.60,4.3]], l: [[0,3],[3,1],[1,2],[2,3]] },
+        { s: [[2.530,89.26,1.98],[14.845,74.16,2.1],[15.345,71.83,3.1],[17.537,86.59,4.4],[16.766,82.04,4.2],[15.734,77.79,4.3],[16.291,75.76,5.0]], l: [[0,3],[3,4],[4,5],[5,6],[6,1],[1,2],[2,5]] }
+    ];
+    function norm360(a) { return ((a % 360) + 360) % 360; }
+    function eclToEq(lam, beta, eps) {
+        var r = Math.PI / 180, l = lam * r, b = beta * r, e = eps * r;
+        return {
+            raH: norm360(Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)) / r) / 15,
+            dec: Math.asin(Math.sin(e) * Math.sin(l) + Math.cos(e) * Math.cos(l) * Math.sin(b)) / r
+        };
+    }
+    function nautSkyXY(raH, dec) {
+        var r = clamp(NAUT_R_IN + (90 - dec) * NAUT_K, NAUT_R_IN, NAUT_R_OUT);
+        return polar(norm360(-15 * raH), r);
+    }
+    function updateNauticalSky(now, force) {
+        var skyG = $('#naut-sky');
+        if (!skyG) return;
+        var ms = now.getTime();
+        if (!force && Math.abs(ms - lastSkyDraw) < 60000) return;
+        lastSkyDraw = ms;
+        var d = ms / 86400000 + 2440587.5 - 2451545, rad = Math.PI / 180;
+        var gmst = norm360(280.46061837 + 360.98564736629 * d);
+        skyG.setAttribute('transform', 'rotate(' + gmst.toFixed(2) + ')');
+        var M = norm360(357.528 + 0.9856003 * d);
+        var sLam = norm360(norm360(280.460 + 0.9856474 * d) + 1.915 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad));
+        var eps = 23.439 - 0.0000004 * d;
+        var sq = eclToEq(sLam, 0, eps), sp = nautSkyXY(sq.raH, sq.dec);
+        var sunG = $('#naut-sun');
+        if (sunG) sunG.setAttribute('transform', 'translate(' + sp.x.toFixed(2) + ' ' + sp.y.toFixed(2) + ')');
+        var mL = norm360(218.316 + 13.176396 * d), mM = norm360(134.963 + 13.064993 * d), mF = norm360(93.272 + 13.229350 * d);
+        var mq = eclToEq(norm360(mL + 6.289 * Math.sin(mM * rad)), 5.128 * Math.sin(mF * rad), 23.44);
+        var mp = nautSkyXY(mq.raH, mq.dec);
+        var moonG = $('#naut-moon');
+        if (moonG) moonG.setAttribute('transform', 'translate(' + mp.x.toFixed(2) + ' ' + mp.y.toFixed(2) + ')');
+    }
+    function polar(deg, r) {
+        var a = deg * Math.PI / 180;
+        return { x: Math.sin(a) * r, y: -Math.cos(a) * r };
+    }
+    function polyPoints(sides, r, offsetDeg) {
+        var pts = [], off = offsetDeg || 0;
+        for (var i = 0; i < sides; i++) {
+            var p = polar(off + (i * 360) / sides, r);
+            pts.push(p.x.toFixed(2) + ',' + p.y.toFixed(2));
+        }
+        return pts.join(' ');
+    }
+    function arcD(r, startDeg, endDeg) {
+        var p1 = polar(startDeg, r), p2 = polar(endDeg, r);
+        var large = (endDeg - startDeg) > 180 ? 1 : 0;
+        return 'M ' + p1.x.toFixed(2) + ' ' + p1.y.toFixed(2) +
+            ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p2.x.toFixed(2) + ' ' + p2.y.toFixed(2);
+    }
+
+    function renderAnalogDial(g, style) {
+        g.textContent = '';
+        var i, h, p1, p2, p;
+
+        if (style === 'artdeco') {
+            // Luxury 1930s Art Deco Sector & Sunburst Dial (Patek / JLC / Chrysler inspired)
+            // Stepped outer bezel
+            svgEl('circle', { 'class': 'dial-ring dial-deco-outer', r: 95.5 }, g);
+            svgEl('circle', { 'class': 'dial-ring dial-deco-step', r: 93.2 }, g);
+            // Precision chemin de fer (railroad minute track) with subtle 5-minute blocks
+            svgEl('circle', { 'class': 'dial-track', r: 90.5 }, g);
+            svgEl('circle', { 'class': 'dial-track', r: 86.5 }, g);
+            for (i = 0; i < 60; i++) {
+                var major = i % 5 === 0;
+                p1 = polar(i * 6, 86.5);
+                p2 = polar(i * 6, 90.5);
+                svgEl('line', {
+                    x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                    x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                    'class': major ? 'tick-deco-major' : 'tick-min'
+                }, g);
+            }
+            // Delicate Chrysler sunburst fan arches around the perimeter (between track and indices)
+            for (h = 0; h < 12; h++) {
+                var fan = svgEl('g', { transform: 'rotate(' + (h * 30 + 15) + ')' }, g);
+                svgEl('path', { 'class': 'dial-deco-fan', d: 'M -11 -85.5 L 0 -77.5 L 11 -85.5' }, fan);
+                svgEl('path', { 'class': 'dial-deco-fan-inner', d: 'M -7 -85.5 L 0 -80.5 L 7 -85.5' }, fan);
+            }
+            // Stepped two-zone sector chapter rings
+            svgEl('circle', { 'class': 'dial-sector', r: 53.5 }, g);
+            svgEl('circle', { 'class': 'dial-deco-step', r: 50.8 }, g);
+            // Fine radial sunburst guilloché rays inside the sector zone (24 rays, alternating lengths)
+            for (i = 0; i < 24; i++) {
+                var rInner = i % 2 === 0 ? 19 : 27;
+                p1 = polar(i * 15, rInner);
+                p2 = polar(i * 15, 50.2);
+                svgEl('line', {
+                    x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                    x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                    'class': i % 6 === 0 ? 'dial-deco-cross' : 'dial-ray'
+                }, g);
+            }
+            // Nested Art Deco stepped octagon medallion at center
+            svgEl('polygon', { 'class': 'dial-ornament', points: polyPoints(8, 19, 22.5) }, g);
+            svgEl('polygon', { 'class': 'dial-ornament', points: polyPoints(8, 15.5, 0) }, g);
+            // Architectural hour indices:
+            // Cardinals (12, 3, 6, 9): stepped ziggurat crown at track + refined geometric numerals
+            // Intermediates: slender double-parallel Art Deco railroad batons with stepped caps
+            for (h = 0; h < 12; h++) {
+                var deg = h * 30;
+                var idx = svgEl('g', { transform: 'rotate(' + deg + ')' }, g);
+                if (h % 3 === 0) {
+                    // Stepped ziggurat crown on outer ring
+                    svgEl('line', { 'class': 'dial-deco-bar', x1: -2.6, y1: -86.2, x2: -2.6, y2: -81.5 }, idx);
+                    svgEl('line', { 'class': 'dial-deco-bar', x1: 0, y1: -86.2, x2: 0, y2: -79.2 }, idx);
+                    svgEl('line', { 'class': 'dial-deco-bar', x1: 2.6, y1: -86.2, x2: 2.6, y2: -81.5 }, idx);
+                    // Subtle inner sector tick at 53.5..57
+                    svgEl('line', { 'class': 'dial-deco-bar-thin', x1: 0, y1: -53.5, x2: 0, y2: -57.5 }, idx);
+                    var num = h === 0 ? '12' : String(h);
+                    p = polar(deg, 67);
+                    svgEl('text', { 'class': 'numeral numeral-deco', x: p.x.toFixed(2), y: p.y.toFixed(2) }, g).textContent = num;
+                } else {
+                    // Slender double-parallel architectural baton + stepped inner cap
+                    svgEl('line', { 'class': 'dial-deco-bar', x1: -0.95, y1: -82.5, x2: -0.95, y2: -62 }, idx);
+                    svgEl('line', { 'class': 'dial-deco-bar', x1: 0.95, y1: -82.5, x2: 0.95, y2: -62 }, idx);
+                    svgEl('line', { 'class': 'dial-deco-bar-thin', x1: -2.1, y1: -82.5, x2: 2.1, y2: -82.5 }, idx);
+                    svgEl('polygon', { 'class': 'dial-marker-fill', points: '0,-59.5 1.1,-61.6 -1.1,-61.6' }, idx);
+                }
+            }
+            return;
+        }
+
+        if (style === 'nautical') {
+            // Engraved Marine Chronometer inspired by Chronometrum Caeleste:
+            // Triple engraved outer bezel
+            svgEl('circle', { 'class': 'dial-naut-bezel', r: 96 }, g);
+            svgEl('circle', { 'class': 'dial-naut-inner', r: 94.8 }, g);
+            svgEl('circle', { 'class': 'dial-naut-hair', r: 93.8 }, g);
+            // 72-tick degree ring (5° / 15° / 90°) + degree readouts + N/E/S/W
+            for (i = 0; i < 72; i++) {
+                var deg5 = i * 5, isC = i % 18 === 0, is15 = i % 3 === 0;
+                p1 = polar(deg5, isC ? 89.0 : is15 ? 89.8 : 91.2);
+                p2 = polar(deg5, 93.6);
+                svgEl('line', {
+                    x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                    x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                    'class': isC ? 'tick-naut-card' : is15 ? 'tick-naut-15' : 'tick-min'
+                }, g);
+            }
+            for (i = 30; i < 360; i += 30) {
+                if (i % 90 === 0) continue;
+                var dG = svgEl('g', { transform: 'rotate(' + i + ')' }, g);
+                svgEl('text', { 'class': 'numeral numeral-naut-deg', x: 0, y: -85.4 }, dG).textContent = String(i).padStart(3, '0');
+            }
+            [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(function (pair) {
+                p = polar(pair[1], 84.8);
+                svgEl('text', {
+                    'class': pair[1] === 0 ? 'numeral numeral-naut-north' : 'numeral numeral-naut-card',
+                    x: p.x.toFixed(2), y: p.y.toFixed(2)
+                }, g).textContent = pair[0];
+            });
+            // Precision railway minute track
+            svgEl('circle', { 'class': 'dial-track', r: 79.4 }, g);
+            svgEl('circle', { 'class': 'dial-track', r: 76.2 }, g);
+            for (i = 0; i < 60; i++) {
+                var isH = i % 5 === 0;
+                p1 = polar(i * 6, 76.2);
+                p2 = polar(i * 6, 79.4);
+                svgEl('line', {
+                    x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                    x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                    'class': isH ? 'tick-hour' : 'tick-min'
+                }, g);
+            }
+            // Inner engraved chapter boundary + celestial star chart band (r=18..49.5)
+            svgEl('circle', { 'class': 'dial-naut-inner', r: 51.2 }, g);
+            svgEl('circle', { 'class': 'dial-naut-hair', r: NAUT_R_OUT }, g);
+            svgEl('circle', { 'class': 'dial-naut-inner', r: NAUT_R_IN }, g);
+
+            // Rotating sidereal star chart (equator, ecliptic, RA ticks, field stars, constellations, Sun & Moon)
+            var skySpin = svgEl('g', { 'class': 'naut-sky-spin' }, g);
+            var skyG = svgEl('g', { id: 'naut-sky' }, skySpin);
+            svgEl('circle', { 'class': 'naut-equator', r: (NAUT_R_IN + 90 * NAUT_K).toFixed(2) }, skyG);
+            var eclD = '';
+            for (i = 0; i <= 360; i += 4) {
+                var eq = eclToEq(i, 0, 23.44), ep = nautSkyXY(eq.raH, eq.dec);
+                eclD += (i ? ' L ' : 'M ') + ep.x.toFixed(2) + ' ' + ep.y.toFixed(2);
+            }
+            svgEl('path', { 'class': 'naut-ecliptic', d: eclD }, skyG);
+            [0, 90, 180, 270].forEach(function (L) {
+                var eq2 = eclToEq(L, 0, 23.44), ep2 = nautSkyXY(eq2.raH, eq2.dec);
+                var x = ep2.x, y = ep2.y;
+                svgEl('path', {
+                    'class': 'naut-eqx',
+                    d: 'M ' + x.toFixed(2) + ' ' + (y - 1.1).toFixed(2) + ' L ' + (x + 1.1).toFixed(2) + ' ' + y.toFixed(2) +
+                       ' L ' + x.toFixed(2) + ' ' + (y + 1.1).toFixed(2) + ' L ' + (x - 1.1).toFixed(2) + ' ' + y.toFixed(2) + ' Z'
+                }, skyG);
+            });
+            for (i = 0; i < 24; i++) {
+                var th = norm360(-15 * i), lg = i % 6 === 0;
+                p1 = polar(th, lg ? NAUT_R_OUT - 2.4 : NAUT_R_OUT - 1.4);
+                p2 = polar(th, NAUT_R_OUT);
+                svgEl('line', {
+                    x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                    x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                    'class': lg ? 'naut-ra-major' : 'naut-ra'
+                }, skyG);
+            }
+            var rnd = seeded(7);
+            for (i = 0; i < 85; i++) {
+                p = nautSkyXY(rnd() * 24, 90 - 113.5 * rnd());
+                svgEl('circle', {
+                    'class': 'naut-star-dim',
+                    cx: p.x.toFixed(2), cy: p.y.toFixed(2),
+                    r: (0.2 + rnd() * 0.32).toFixed(2),
+                    opacity: (0.14 + rnd() * 0.26).toFixed(2)
+                }, skyG);
+            }
+            NAUT_CONST.forEach(function (c) {
+                var pts = c.s.map(function (st) { return nautSkyXY(st[0], st[1]); });
+                c.l.forEach(function (pair) {
+                    var a = pts[pair[0]], b = pts[pair[1]];
+                    svgEl('line', {
+                        'class': 'naut-cline',
+                        x1: a.x.toFixed(2), y1: a.y.toFixed(2),
+                        x2: b.x.toFixed(2), y2: b.y.toFixed(2)
+                    }, skyG);
+                });
+                pts.forEach(function (pt, idx) {
+                    var mag = c.s[idx][2], sr = clamp(1.05 - 0.18 * mag, 0.42, 0.85);
+                    svgEl('circle', { 'class': 'naut-star', cx: pt.x.toFixed(2), cy: pt.y.toFixed(2), r: sr.toFixed(2) }, skyG);
+                    if (mag < 1.3) {
+                        svgEl('line', { 'class': 'naut-star-flare', x1: (pt.x - 1.6).toFixed(2), y1: pt.y.toFixed(2), x2: (pt.x + 1.6).toFixed(2), y2: pt.y.toFixed(2) }, skyG);
+                        svgEl('line', { 'class': 'naut-star-flare', x1: pt.x.toFixed(2), y1: (pt.y - 1.6).toFixed(2), x2: pt.x.toFixed(2), y2: (pt.y + 1.6).toFixed(2) }, skyG);
+                    }
+                });
+            });
+            // Live Sun & Moon markers riding the ecliptic
+            var sunG = svgEl('g', { id: 'naut-sun' }, skyG);
+            svgEl('circle', { 'class': 'naut-sun', r: 1.35 }, sunG);
+            for (i = 0; i < 8; i++) {
+                p1 = polar(i * 45, 2.0);
+                p2 = polar(i * 45, 2.9);
+                svgEl('line', { 'class': 'naut-sun-ray', x1: p1.x.toFixed(2), y1: p1.y.toFixed(2), x2: p2.x.toFixed(2), y2: p2.y.toFixed(2) }, sunG);
+            }
+            var moonG = svgEl('g', { id: 'naut-moon' }, skyG);
+            svgEl('circle', { 'class': 'naut-moon', r: 1.2 }, moonG);
+            // Static meridian index pointer at top of star chart
+            svgEl('path', { 'class': 'naut-meridian', d: 'M 0 -50.2 L -1.4 -46.8 L 1.4 -46.8 Z' }, g);
+
+            // Crisp engraved 8-point split-kite compass star in the inner medallion (r=17.5)
+            var rose = svgEl('g', { 'class': 'dial-compass' }, g);
+            for (i = 0; i < 8; i++) {
+                var ra = i * 45, c4 = i % 2 === 0;
+                var tipR = c4 ? 17.2 : 12.2, shR = c4 ? 4.2 : 3.0;
+                var rG = svgEl('g', { transform: 'rotate(' + ra + ')' }, rose);
+                var sx = (Math.sin(22.5 * Math.PI / 180) * shR).toFixed(2);
+                var sy = (-Math.cos(22.5 * Math.PI / 180) * shR).toFixed(2);
+                svgEl('path', {
+                    'class': i === 0 ? 'compass-north' : 'compass-dark',
+                    d: 'M 0 ' + (-tipR) + ' L ' + sx + ' ' + sy + ' L 0 0 Z'
+                }, rG);
+                svgEl('path', {
+                    'class': 'compass-light',
+                    d: 'M 0 ' + (-tipR) + ' L ' + (-sx) + ' ' + sy + ' L 0 0 Z'
+                }, rG);
+            }
+
+            // Watchmaker's Roman numerals (I–XII with IIII) + subtle CHRONOMETRVM inscription
+            for (h = 0; h < 12; h++) {
+                p = polar(h * 30, 64.5);
+                svgEl('text', { 'class': 'numeral numeral-roman', x: p.x.toFixed(2), y: p.y.toFixed(2) }, g).textContent = ROMAN_NAUT[h];
+            }
+            svgEl('text', { 'class': 'numeral numeral-naut-motto', x: 0, y: -55.2 }, g).textContent = 'CHRONOMETRVM';
+            updateNauticalSky(new Date(), true);
+            return;
+        }
+
+        if (style === 'scifi') {
+            // Outer thick orbital bezel arcs (30-min cycle) + inner telemetry arcs + stationary 45° notches
+            var bezelRing = svgEl('g', { 'class': 'sci-spin-outer' }, g);
+            var outerRing = svgEl('g', { 'class': 'sci-spin-cw' }, g);
+            [0, 90, 180, 270].forEach(function (start) {
+                svgEl('path', { 'class': 'dial-sci-arc', d: arcD(95, start + 6, start + 84) }, bezelRing);
+                // Slowly rotating inner telemetry arcs
+                svgEl('path', { 'class': 'dial-sci-arc-thin', d: arcD(91, start + 14, start + 76) }, outerRing);
+                var br = svgEl('g', { transform: 'rotate(' + (start + 45) + ')' }, g);
+                svgEl('line', { 'class': 'dial-sci-notch', x1: 0, y1: -96.5, x2: 0, y2: -90.5 }, br);
+            });
+            // Precision 60-step telemetry ticks + angular hour chevrons
+            for (i = 0; i < 60; i++) {
+                var isHour = i % 5 === 0;
+                if (isHour) {
+                    var node = svgEl('g', { transform: 'rotate(' + (i * 6) + ')' }, g);
+                    if (i % 15 === 0) {
+                        svgEl('polygon', { 'class': 'dial-marker-fill', points: '-2.6,-87 2.6,-87 1.4,-79 -1.4,-79' }, node);
+                    } else {
+                        svgEl('polygon', { 'class': 'dial-sci-node', points: '-1.6,-86.5 1.6,-86.5 0.9,-80.5 -0.9,-80.5' }, node);
+                    }
+                } else {
+                    p1 = polar(i * 6, 83);
+                    p2 = polar(i * 6, 86.5);
+                    svgEl('line', {
+                        x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                        x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                        'class': 'tick-min'
+                    }, g);
+                }
+            }
+            // Counter-rotating dashed HUD reticle + 3 caliper ticks
+            var reticle = svgEl('g', { 'class': 'sci-spin-ccw' }, g);
+            svgEl('circle', { 'class': 'dial-sci-reticle', r: 57 }, reticle);
+            [0, 120, 240].forEach(function (deg) {
+                var cal = svgEl('g', { transform: 'rotate(' + deg + ')' }, reticle);
+                svgEl('line', { 'class': 'dial-sci-caliper', x1: 0, y1: -59.5, x2: 0, y2: -54.5 }, cal);
+            });
+            // Slowly rotating inner orbital scanner arcs around the core
+            var innerOrbit = svgEl('g', { 'class': 'sci-spin-inner' }, g);
+            [0, 120, 240].forEach(function (start) {
+                svgEl('path', { 'class': 'dial-sci-arc-thin', d: arcD(22.5, start + 18, start + 82) }, innerOrbit);
+            });
+            // Stationary crosshair + subtly breathing hexagonal core frame
+            svgEl('polygon', { 'class': 'dial-sci-hex sci-pulse', points: polyPoints(6, 17, 0) }, g);
+            [[0, -54, 0, -25], [0, 25, 0, 54], [-54, 0, -25, 0], [25, 0, 54, 0]].forEach(function (c) {
+                svgEl('line', { 'class': 'dial-ray', x1: c[0], y1: c[1], x2: c[2], y2: c[3] }, g);
+            });
+            // Cardinal 2-digit telemetry designations (12, 03, 06, 09)
+            [['12', 0], ['03', 90], ['06', 180], ['09', 270]].forEach(function (pair) {
+                p = polar(pair[1], 67);
+                svgEl('text', { 'class': 'numeral numeral-sci', x: p.x.toFixed(2), y: p.y.toFixed(2) }, g).textContent = pair[0];
+            });
+            return;
+        }
+
+        if (style === 'minimalist') {
+            // Bauhaus / Swiss railway: single hairline bezel, zero numerals, crisp baton indices
+            svgEl('circle', { 'class': 'dial-ring dial-min-ring', r: 93 }, g);
+            for (i = 0; i < 60; i++) {
+                if (i === 0) {
+                    // Double parallel baton at 12 o'clock for instant orientation
+                    svgEl('line', { 'class': 'tick-min-cardinal', x1: -1.6, y1: -76, x2: -1.6, y2: -88 }, g);
+                    svgEl('line', { 'class': 'tick-min-cardinal', x1: 1.6, y1: -76, x2: 1.6, y2: -88 }, g);
+                } else if (i % 15 === 0) {
+                    p1 = polar(i * 6, 76);
+                    p2 = polar(i * 6, 88);
+                    svgEl('line', {
+                        x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                        x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                        'class': 'tick-min-cardinal'
+                    }, g);
+                } else if (i % 5 === 0) {
+                    p1 = polar(i * 6, 79);
+                    p2 = polar(i * 6, 88);
+                    svgEl('line', {
+                        x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                        x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                        'class': 'tick-min-hour'
+                    }, g);
+                } else {
+                    p1 = polar(i * 6, 85);
+                    p2 = polar(i * 6, 88);
+                    svgEl('line', {
+                        x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                        x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                        'class': 'tick-min'
+                    }, g);
+                }
+            }
+            return;
+        }
+
+        if (style === 'gothic') {
+            // Wrought-iron cathedral outer bezel + 12-arch pointed lancet arcade
+            svgEl('circle', { 'class': 'dial-ring dial-goth-outer', r: 95.5 }, g);
+            svgEl('circle', { 'class': 'dial-track', r: 82 }, g);
+            svgEl('circle', { 'class': 'dial-track', r: 54 }, g);
+            // 12 pointed Gothic arches crowning each hour between r=82 and r=93.5
+            for (h = 0; h < 12; h++) {
+                var arch = svgEl('g', { transform: 'rotate(' + (h * 30) + ')' }, g);
+                svgEl('path', {
+                    'class': 'dial-goth-arch',
+                    d: 'M -21.2 -79.2 Q -10 -91 0 -93.8 Q 10 -91 21.2 -79.2'
+                }, arch);
+                // Small gothic diamond finial at each hour on the chapter ring
+                svgEl('polygon', { 'class': 'dial-marker-fill', points: '0,-84.2 1.8,-82 0,-79.8 -1.8,-82' }, arch);
+            }
+            // Subtle rose window tracery in the center
+            var roseW = svgEl('g', { 'class': 'dial-rose' }, g);
+            svgEl('circle', { 'class': 'dial-rose-ring', r: 34 }, roseW);
+            svgEl('circle', { 'class': 'dial-rose-ring', r: 16 }, roseW);
+            for (h = 0; h < 12; h++) {
+                var sp = svgEl('g', { transform: 'rotate(' + (h * 30) + ')' }, roseW);
+                svgEl('line', { 'class': 'dial-rose-spoke', x1: 0, y1: -16, x2: 0, y2: -34 }, sp);
+                svgEl('path', { 'class': 'dial-rose-petal', d: 'M -4.14 -15.45 Q 0 -29 4.14 -15.45' }, sp);
+            }
+            // Fine minute ticks along outer chapter ring
+            for (i = 0; i < 60; i++) {
+                if (i % 5 === 0) continue;
+                p1 = polar(i * 6, 82);
+                p2 = polar(i * 6, 85);
+                svgEl('line', {
+                    x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+                    x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+                    'class': 'tick-min'
+                }, g);
+            }
+            // Gothic Roman numerals (serif)
+            for (h = 0; h < 12; h++) {
+                p = polar(h * 30, 68);
+                svgEl('text', { 'class': 'numeral numeral-gothic', x: p.x.toFixed(2), y: p.y.toFixed(2) }, g).textContent = ROMAN[h];
+            }
+            return;
+        }
+
+        // Default: classic
+        svgEl('circle', { 'class': 'dial-ring', r: 94 }, g);
+        svgEl('circle', { 'class': 'dial-ring dial-ring-inner', r: 88 }, g);
+        var ticks = svgEl('g', { id: 'analog-ticks' }, g);
+        var nums = svgEl('g', { id: 'analog-numerals' }, g);
+        for (i = 0; i < 60; i++) {
+            var hr = i % 5 === 0, r1 = hr ? 78 : 82, r2 = 86;
+            p1 = polar(i * 6, r1);
+            p2 = polar(i * 6, r2);
             svgEl('line', {
-                x1: (Math.sin(a) * r1).toFixed(3), y1: (-Math.cos(a) * r1).toFixed(3),
-                x2: (Math.sin(a) * r2).toFixed(3), y2: (-Math.cos(a) * r2).toFixed(3),
-                'class': hour ? 'tick-hour' : 'tick-min'
+                x1: p1.x.toFixed(3), y1: p1.y.toFixed(3),
+                x2: p2.x.toFixed(3), y2: p2.y.toFixed(3),
+                'class': hr ? 'tick-hour' : 'tick-min'
             }, ticks);
         }
-        for (var h = 1; h <= 12; h++) {
-            var b = h * 30 * Math.PI / 180;
-            svgEl('text', { 'class': 'numeral', x: (Math.sin(b) * 64).toFixed(3), y: (-Math.cos(b) * 64).toFixed(3) }, nums).textContent = h;
+        for (h = 1; h <= 12; h++) {
+            p = polar(h * 30, 64);
+            svgEl('text', { 'class': 'numeral', x: p.x.toFixed(3), y: p.y.toFixed(3) }, nums).textContent = h;
+        }
+    }
+
+    function renderAnalogHands(hG, mG, sG, pinG, style) {
+        hG.textContent = '';
+        mG.textContent = '';
+        sG.textContent = '';
+        pinG.textContent = '';
+
+        if (style === 'artdeco') {
+            // Faceted two-plane Dauphine hour hand (light/shadow bevel + stepped counterweight)
+            svgEl('polygon', { 'class': 'hand-facet-hi', points: '0,-53 -2.5,-8 -1.5,10 0,13' }, hG);
+            svgEl('polygon', { 'class': 'hand-facet-lo', points: '0,-53 2.5,-8 1.5,10 0,13' }, hG);
+            svgEl('polygon', { 'class': 'hand-cutout', points: '0,-38 0.7,-26 0,-12 -0.7,-26' }, hG);
+            svgEl('line', { 'class': 'hand-ridge', x1: 0, y1: -52, x2: 0, y2: 12 }, hG);
+            // Slender faceted two-plane Dauphine minute hand reaching the railroad track
+            svgEl('polygon', { 'class': 'hand-facet-hi', points: '0,-83 -1.85,-10 -1.1,13 0,16' }, mG);
+            svgEl('polygon', { 'class': 'hand-facet-lo', points: '0,-83 1.85,-10 1.1,13 0,16' }, mG);
+            svgEl('line', { 'class': 'hand-ridge', x1: 0, y1: -82, x2: 0, y2: 15 }, mG);
+            // Hairline sweep second hand with open Art Deco stepped-diamond tail
+            svgEl('line', { 'class': 'hand-s hand-s-fine', x1: 0, y1: 12, x2: 0, y2: -86 }, sG);
+            svgEl('polygon', { 'class': 'hand-s-reticle', points: '0,11 1.6,15.5 0,20.5 -1.6,15.5' }, sG);
+            // Precision octagonal Art Deco hub
+            svgEl('polygon', { 'class': 'pin-outer', points: polyPoints(8, 3.2, 22.5) }, pinG);
+            svgEl('polygon', { 'class': 'pin-inner', points: polyPoints(8, 1.7, 22.5) }, pinG);
+            svgEl('circle', { 'class': 'pin-outer', r: 0.75 }, pinG);
+            return;
+        }
+
+        if (style === 'nautical') {
+            // Authentic Marine Chronometer Breguet "Pomme" (open-moon) hour hand
+            // Slender tapered shaft + eccentric hollow moon ring + needle spire + teardrop tail
+            svgEl('path', {
+                'class': 'hand-fill',
+                d: 'M 0 -54 L 0.52 -40.2 L -0.52 -40.2 Z M 0.55 -33.6 L 0.95 -4 L 1.05 7.5 C 1.7 9 1.6 11.8 0 12.6 C -1.6 11.8 -1.7 9 -1.05 7.5 L -0.95 -4 L -0.55 -33.6 Z'
+            }, hG);
+            // Eccentric Breguet moon ring (slightly thicker at top, thinner at bottom)
+            svgEl('path', {
+                'class': 'hand-fill', 'fill-rule': 'evenodd',
+                d: 'M 0 -40.6 A 3.35 3.35 0 1 1 0 -33.9 A 3.35 3.35 0 1 1 0 -40.6 Z M 0 -39.2 A 2.15 2.15 0 1 0 0 -34.9 A 2.15 2.15 0 1 0 0 -39.2 Z'
+            }, hG);
+            // Matching slender Breguet "Pomme" minute hand reaching the railway track
+            svgEl('path', {
+                'class': 'hand-fill',
+                d: 'M 0 -83 L 0.42 -63.4 L -0.42 -63.4 Z M 0.44 -58.6 L 0.8 -4 L 0.85 11 C 1.35 12.4 1.3 14.6 0 15.4 C -1.3 14.6 -1.35 12.4 -0.85 11 L -0.8 -4 L -0.44 -58.6 Z'
+            }, mG);
+            svgEl('path', {
+                'class': 'hand-fill', 'fill-rule': 'evenodd',
+                d: 'M 0 -63.6 A 2.4 2.4 0 1 1 0 -58.8 A 2.4 2.4 0 1 1 0 -63.6 Z M 0 -62.55 A 1.48 1.48 0 1 0 0 -59.59 A 1.48 1.48 0 1 0 0 -62.55 Z'
+            }, mG);
+            // Fine chronometer sweep with delicate crescent-and-ring counterweight
+            svgEl('line', { 'class': 'hand-s hand-s-fine', x1: 0, y1: 12.5, x2: 0, y2: -85 }, sG);
+            svgEl('line', { 'class': 'hand-s hand-s-fine', x1: -1.8, y1: 12.5, x2: 1.8, y2: 12.5 }, sG);
+            svgEl('circle', { 'class': 'hand-s-ring', cx: 0, cy: 15.2, r: 2.2 }, sG);
+            // Recessed brass-style chronometer hub
+            svgEl('circle', { 'class': 'pin-outer', r: 3.2 }, pinG);
+            svgEl('circle', { 'class': 'pin-inner', r: 1.9 }, pinG);
+            svgEl('circle', { 'class': 'pin-outer', r: 0.9 }, pinG);
+            return;
+        }
+
+        if (style === 'scifi') {
+            // Precision aerospace HUD skeletal vector hour hand
+            svgEl('path', {
+                'class': 'hand-fill', 'fill-rule': 'evenodd',
+                d: 'M 0 -54 L 2.5 -40 L 1.9 -5 L 1.2 9 L 0 11.5 L -1.2 9 L -1.9 -5 L -2.5 -40 Z M 0 -48.5 L 1.5 -39.5 L 1.05 -7 L 0 -5 L -1.05 -7 L -1.5 -39.5 Z'
+            }, hG);
+            svgEl('line', { 'class': 'hand-spine', x1: 0, y1: -8, x2: 0, y2: -46.5 }, hG);
+            svgEl('line', { 'class': 'hand-spine', x1: -2.4, y1: -40, x2: 2.4, y2: -40 }, hG);
+            // Razor-slender skeletonized aerospace telemetry minute hand
+            svgEl('path', {
+                'class': 'hand-fill', 'fill-rule': 'evenodd',
+                d: 'M 0 -84 L 1.3 -67 L 1.45 -5 L 1.6 13.5 L 0 10.5 L -1.6 13.5 L -1.45 -5 L -1.3 -67 Z M 0 -64 L 0.65 -58 L 0.68 -36 L 0 -33.5 L -0.68 -36 L -0.65 -58 Z M 0 -29.5 L 0.65 -27 L 0.68 -9 L 0 -6.5 L -0.68 -9 L -0.65 -27 Z'
+            }, mG);
+            // Hairline laser sweep with tiny hollow targeting diamond + micro-fin tail
+            svgEl('line', { 'class': 'hand-s hand-s-fine', x1: 0, y1: 16, x2: 0, y2: -87 }, sG);
+            svgEl('polygon', { 'class': 'hand-s-reticle', points: '0,-74.2 1.6,-71.5 0,-68.8 -1.6,-71.5' }, sG);
+            svgEl('polygon', { 'class': 'hand-s-fill', points: '0,14 1.5,19.5 0,17.8 -1.5,19.5' }, sG);
+            // Precision hex core hub
+            svgEl('polygon', { 'class': 'pin-outer', points: polyPoints(6, 3.4, 0) }, pinG);
+            svgEl('polygon', { 'class': 'pin-inner', points: polyPoints(6, 1.9, 0) }, pinG);
+            svgEl('circle', { 'class': 'pin-outer', r: 0.8 }, pinG);
+            return;
+        }
+
+        if (style === 'minimalist') {
+            // Refined Bauhaus / Junghans Max Bill slender needle-batons with fine inlay
+            svgEl('rect', { 'class': 'hand-fill', x: -1.0, y: -52, width: 2.0, height: 61 }, hG);
+            svgEl('line', { 'class': 'hand-inlay', x1: 0, y1: -11, x2: 0, y2: -48 }, hG);
+            svgEl('rect', { 'class': 'hand-fill', x: -0.62, y: -82, width: 1.24, height: 94 }, mG);
+            svgEl('line', { 'class': 'hand-inlay-thin', x1: 0, y1: -13, x2: 0, y2: -76 }, mG);
+            // Poised minimalist lollipop sweep hand
+            svgEl('line', { 'class': 'hand-s hand-s-min', x1: 0, y1: 16, x2: 0, y2: -73 }, sG);
+            svgEl('circle', { 'class': 'hand-s-dot', cx: 0, cy: -75, r: 2.15 }, sG);
+            svgEl('circle', { 'class': 'pin-outer', r: 2.2 }, pinG);
+            svgEl('circle', { 'class': 'pin-inner', r: 0.7 }, pinG);
+            return;
+        }
+
+        if (style === 'gothic') {
+            // Authentic French Gothic Revival wrought-iron filigree & fleur-de-lis hands
+            // HOUR HAND: slender spine + pointed Gothic lancet filigree cage + sculpted fleur-de-lis finial + pierced quatrefoil tail
+            svgEl('path', {
+                'class': 'hand-fill',
+                d: 'M 0 -56 C 0.75 -50 1.05 -45 0.65 -40.5 L 0.65 -34.5 L -0.65 -34.5 L -0.65 -40.5 C -1.05 -45 -0.75 -50 0 -56 Z'
+            }, hG);
+            // Sculpted Fleur-de-lis curling side petals + collar band
+            svgEl('path', {
+                'class': 'hand-filigree',
+                d: 'M 0.5 -38.5 C 2.3 -42.5 4.4 -41.5 3.4 -38.2 C 2.9 -36.8 1.5 -37.2 0.7 -38.3 M -0.5 -38.5 C -2.3 -42.5 -4.4 -41.5 -3.4 -38.2 C -2.9 -36.8 -1.5 -37.2 -0.7 -38.3'
+            }, hG);
+            svgEl('line', { 'class': 'hand-filigree', x1: -2.4, y1: -36.2, x2: 2.4, y2: -36.2 }, hG);
+            // Pointed Gothic ogive (lancet) filigree cage with inner tracery ribs
+            svgEl('path', {
+                'class': 'hand-filigree',
+                d: 'M 0 -35.5 C 2.9 -31 3.3 -21 0.85 -13 L 0.75 -3 L -0.75 -3 L -0.85 -13 C -3.3 -21 -2.9 -31 0 -35.5 Z'
+            }, hG);
+            svgEl('path', {
+                'class': 'hand-filigree-fine',
+                d: 'M 0 -32.2 C 1.45 -28.5 1.55 -22 0 -17.5 C -1.55 -22 -1.45 -28.5 0 -32.2 Z M -2.3 -24.5 L 2.3 -24.5 M 0 -35 L 0 -13'
+            }, hG);
+            // Pierced Gothic quatrefoil counterweight
+            svgEl('path', {
+                'class': 'hand-filigree',
+                d: 'M 0.65 2.5 L 0.65 8.5 L 2.2 11.5 L 0 15.2 L -2.2 11.5 L -0.65 8.5 L -0.65 2.5'
+            }, hG);
+
+            // MINUTE HAND: razor-slender cathedral lance spire + pierced Gothic diamond tracery node + lancet-drop counterweight
+            svgEl('path', {
+                'class': 'hand-fill',
+                d: 'M 0 -83 L 0.72 -37.5 L -0.72 -37.5 Z M 0.65 -19.5 L 0.8 -3 L -0.8 -3 L -0.65 -19.5 Z'
+            }, mG);
+            // Pierced Gothic diamond/ogive filigree node
+            svgEl('path', {
+                'class': 'hand-filigree',
+                d: 'M 0 -38.5 C 1.9 -33.5 2.6 -29.5 2.6 -28.5 C 2.6 -27.5 1.9 -23.5 0 -18.5 C -1.9 -23.5 -2.6 -27.5 -2.6 -28.5 C -2.6 -29.5 -1.9 -33.5 0 -38.5 Z'
+            }, mG);
+            svgEl('path', {
+                'class': 'hand-filigree-fine',
+                d: 'M 0 -34.5 L 1.15 -28.5 L 0 -22.5 L -1.15 -28.5 Z M -2.2 -28.5 L 2.2 -28.5'
+            }, mG);
+            // Subtle fleur crossbar near tip of lance + pierced counterweight
+            svgEl('line', { 'class': 'hand-filigree-fine', x1: -1.6, y1: -64, x2: 1.6, y2: -64 }, mG);
+            svgEl('path', {
+                'class': 'hand-filigree',
+                d: 'M 0.55 2.5 L 0.55 10.5 L 1.9 13.5 L 0 17.5 L -1.9 13.5 L -0.55 10.5 L -0.55 2.5'
+            }, mG);
+
+            // SECOND HAND: hairline wrought-iron needle with gothic spear tip & open diamond filigree tail
+            svgEl('line', { 'class': 'hand-s hand-s-fine', x1: 0, y1: 11.5, x2: 0, y2: -77.5 }, sG);
+            svgEl('polygon', { 'class': 'hand-s-fill', points: '0,-85 1.05,-77.5 0,-75 -1.05,-77.5' }, sG);
+            svgEl('polygon', { 'class': 'hand-s-reticle', points: '0,11 1.75,15 0,19.5 -1.75,15' }, sG);
+
+            // Delicate 8-cusped Gothic rosette pin
+            for (var k = 0; k < 8; k++) {
+                var rp = polar(k * 45, 2.5);
+                svgEl('circle', { 'class': 'pin-outer', cx: rp.x.toFixed(2), cy: rp.y.toFixed(2), r: 1.05 }, pinG);
+            }
+            svgEl('circle', { 'class': 'pin-outer', r: 2.5 }, pinG);
+            svgEl('circle', { 'class': 'pin-inner', r: 1.35 }, pinG);
+            svgEl('circle', { 'class': 'pin-outer', r: 0.65 }, pinG);
+            return;
+        }
+
+        // Default: classic
+        svgEl('line', { 'class': 'hand-h', x1: 0, y1: 0, x2: 0, y2: -52 }, hG);
+        svgEl('line', { 'class': 'hand-m', x1: 0, y1: 0, x2: 0, y2: -78 }, mG);
+        svgEl('line', { 'class': 'hand-s', x1: 0, y1: 14, x2: 0, y2: -82 }, sG);
+        svgEl('circle', { 'class': 'pin-outer', r: 3.5 }, pinG);
+        svgEl('circle', { 'class': 'pin-inner', r: 1.2 }, pinG);
+    }
+
+    function buildAnalog() {
+        var dial = $('#analog-dial');
+        if (!dial) {
+            // Fallback for an older cached index.html without #analog-dial
+            var ticks = $('#analog-ticks'), nums = $('#analog-numerals');
+            if (!ticks || ticks.childNodes.length) return;
+            for (var i = 0; i < 60; i++) {
+                var hour = i % 5 === 0, a = i * 6 * Math.PI / 180, r1 = hour ? 78 : 82, r2 = 86;
+                svgEl('line', {
+                    x1: (Math.sin(a) * r1).toFixed(3), y1: (-Math.cos(a) * r1).toFixed(3),
+                    x2: (Math.sin(a) * r2).toFixed(3), y2: (-Math.cos(a) * r2).toFixed(3),
+                    'class': hour ? 'tick-hour' : 'tick-min'
+                }, ticks);
+            }
+            for (var h = 1; h <= 12; h++) {
+                var b = h * 30 * Math.PI / 180;
+                svgEl('text', { 'class': 'numeral', x: (Math.sin(b) * 64).toFixed(3), y: (-Math.cos(b) * 64).toFixed(3) }, nums).textContent = h;
+            }
+            return;
+        }
+        if (builtAnalogDial !== S.analogDial) {
+            renderAnalogDial(dial, S.analogDial);
+            builtAnalogDial = S.analogDial;
+        }
+        var hG = $('#analog-h'), mG = $('#analog-m'), sG = $('#analog-s'), pinG = $('#analog-pin');
+        if (pinG && builtAnalogHands !== S.analogHands) {
+            renderAnalogHands(hG, mG, sG, pinG, S.analogHands);
+            builtAnalogHands = S.analogHands;
         }
     }
     function buildCelestial() {
@@ -1145,6 +1782,7 @@
             $('#analog-h').setAttribute('transform', 'rotate(' + (hourF * 30).toFixed(3) + ')');
             $('#analog-m').setAttribute('transform', 'rotate(' + (minF * 6).toFixed(3) + ')');
             $('#analog-s').setAttribute('transform', 'rotate(' + (s * 6).toFixed(3) + ')');
+            if (S.analogDial === 'nautical') updateNauticalSky(now, false);
             setDate('analog-date', d.analog);
         } else if (face === 'celestial') {
             $('#cel-h').setAttribute('transform', 'rotate(' + (hourF * 30).toFixed(3) + ')');
@@ -2366,6 +3004,8 @@
             root.removeAttribute('data-tone');
         }
         root.setAttribute('data-face', S.face);
+        root.setAttribute('data-analog-dial', S.analogDial);
+        root.setAttribute('data-analog-hands', S.analogHands);
         root.setAttribute('data-size', S.size);
         root.setAttribute('data-format', S.format);
         root.setAttribute('data-seconds', String(S.seconds));
@@ -2377,6 +3017,14 @@
             var kv = btn.dataset.set.split('=');
             btn.setAttribute('aria-pressed', String(String(S[kv[0]]) === kv[1]));
         });
+        var af = $('#analog-field');
+        if (af) {
+            setHidden(af, S.face !== 'analog');
+            var same = S.analogDial === S.analogHands;
+            $$('[data-analog-preset]', af).forEach(function (btn) {
+                btn.setAttribute('aria-pressed', String(same && btn.dataset.analogPreset === S.analogDial));
+            });
+        }
         var pct = Math.round(S.bgOpacity * 100);
         $('#bg-opacity').value = pct;
         $('#bg-opacity-val').textContent = pct + '%';
@@ -2405,6 +3053,7 @@
         applyRoot();
         if (before.lang !== S.lang) { applyLanguage(); renderLaps(); }
         if (before.face !== S.face && hgClock) hgClock.flips = -1;
+        if (before.analogDial !== S.analogDial || before.analogHands !== S.analogHands) safely(buildAnalog);
         if (before.bgCycle !== S.bgCycle) restartCycle();
         if (before.photos.join() !== S.photos.join()) { userPhotosLoaded = false; userPhotos = []; }
         if ((before.sound && before.sound.id) !== (S.sound && S.sound.id)) loadCustomSound();
@@ -2420,6 +3069,7 @@
         if (key === 'lang') { applyLanguage(); renderLaps(); renderPhotoStrip(); }
         if (key === 'bgCycle') restartCycle();
         if (key === 'face' && hgClock) hgClock.flips = -1;
+        if (key === 'analogDial' || key === 'analogHands') safely(buildAnalog);
         renderTools();
         kick();
     }
@@ -2512,6 +3162,19 @@
             btn.addEventListener('click', function () {
                 var kv = btn.dataset.set.split('=');
                 applySetting(kv[0], kv[1]);
+            });
+        });
+        $$('[data-analog-preset]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var style = btn.dataset.analogPreset;
+                if (ANALOG_STYLES.indexOf(style) < 0) return;
+                S.analogDial = style;
+                S.analogHands = style;
+                saveSettings();
+                applyRoot();
+                syncSettingsUI();
+                safely(buildAnalog);
+                kick();
             });
         });
         $('#bg-next').addEventListener('click', function () {

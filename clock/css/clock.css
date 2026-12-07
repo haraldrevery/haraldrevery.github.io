@@ -4,8 +4,10 @@
    Everything is driven by attributes on <html> that clock.js keeps in sync:
      data-theme    dark | light | sepia | custom  (resolved; "auto" never lands here)
      data-tone     dark | light                   (custom theme only: how bright its background is)
-     data-face     ring | hourglass | mono | analog | celestial
-     data-size     s | m | l
+     data-face          ring | hourglass | mono | analog | celestial
+     data-analog-dial   classic | artdeco | nautical | scifi | minimalist | gothic
+     data-analog-hands  classic | artdeco | nautical | scifi | minimalist | gothic
+     data-size          s | m | l
      data-seconds  true | false
      data-mode     clock | timer | alarm | stopwatch
      data-perf     full | low                     (Settings > Performance)
@@ -519,10 +521,102 @@ body {
     text-anchor: middle;
     transform: translateY(calc(var(--font-center) * var(--font-cap)));
 }
+.numeral-deco { font-size: 14.5px; letter-spacing: .06em; opacity: .88; }
+.numeral-roman { font-family: var(--text); font-size: 11.5px; letter-spacing: .02em; opacity: .86; }
+.numeral-naut-deg { font-family: var(--text); font-size: 4.4px; letter-spacing: .06em; opacity: .42; }
+.numeral-naut-card { font-family: var(--text); font-size: 6.4px; opacity: .76; }
+.numeral-naut-north { font-family: var(--text); font-size: 6.8px; opacity: .94; }
+.numeral-naut-motto { font-family: var(--text); font-size: 3.1px; letter-spacing: .28em; opacity: .34; }
+.numeral-sci { font-size: 11.5px; letter-spacing: .12em; opacity: .76; }
+.numeral-gothic { font-family: var(--text); font-size: 13.5px; letter-spacing: .03em; opacity: .86; }
+
+/* Analog dial theme details */
+.dial-deco-outer { stroke-width: 1.1; opacity: .8; }
+.dial-deco-step { fill: none; stroke: currentColor; stroke-width: .35; opacity: .3; }
+.dial-ornament { fill: none; stroke: currentColor; stroke-width: .4; opacity: .24; }
+.dial-track { fill: none; stroke: currentColor; stroke-width: .45; opacity: .45; }
+.dial-sector { fill: none; stroke: currentColor; stroke-width: .5; opacity: .38; }
+.dial-ray { stroke: currentColor; stroke-width: .3; opacity: .13; }
+.dial-deco-cross { stroke: currentColor; stroke-width: .45; opacity: .28; }
+.dial-deco-fan { fill: none; stroke: currentColor; stroke-width: .4; opacity: .24; stroke-linejoin: miter; }
+.dial-deco-fan-inner { fill: none; stroke: currentColor; stroke-width: .3; opacity: .14; stroke-linejoin: miter; }
+.dial-deco-bar { stroke: currentColor; stroke-width: .7; stroke-linecap: butt; opacity: .86; }
+.dial-deco-bar-thin { stroke: currentColor; stroke-width: .45; stroke-linecap: butt; opacity: .55; }
+.tick-deco-major { stroke: currentColor; stroke-width: 1.1; stroke-linecap: butt; opacity: .82; }
+.dial-marker-fill { fill: currentColor; opacity: .85; }
+
+.dial-naut-bezel { fill: none; stroke: currentColor; stroke-width: .7; opacity: .55; }
+.dial-naut-inner { fill: none; stroke: currentColor; stroke-width: .35; opacity: .3; }
+.dial-naut-hair { fill: none; stroke: currentColor; stroke-width: .3; opacity: .18; }
+.tick-naut-card { stroke: currentColor; stroke-width: .75; opacity: .82; }
+.tick-naut-15 { stroke: currentColor; stroke-width: .5; opacity: .5; }
+.dial-compass { opacity: .48; }
+.compass-north { fill: currentColor; opacity: .95; }
+.compass-dark { fill: currentColor; opacity: .68; }
+.compass-light { fill: none; stroke: currentColor; stroke-width: .35; opacity: .58; }
+.naut-equator { fill: none; stroke: currentColor; stroke-width: .25; stroke-dasharray: .5 1.4; opacity: .18; }
+.naut-ecliptic { fill: none; stroke: currentColor; stroke-width: .3; stroke-dasharray: 2 1.6; opacity: .38; }
+.naut-eqx { fill: currentColor; opacity: .75; }
+.naut-ra { stroke: currentColor; stroke-width: .25; opacity: .24; }
+.naut-ra-major { stroke: currentColor; stroke-width: .32; opacity: .48; }
+.naut-star-dim { fill: currentColor; }
+.naut-cline { stroke: currentColor; stroke-width: .26; opacity: .32; }
+.naut-star { fill: currentColor; opacity: .88; }
+.naut-star-flare { stroke: currentColor; stroke-width: .22; opacity: .45; }
+.naut-sun { fill: currentColor; opacity: .95; }
+.naut-sun-ray { stroke: currentColor; stroke-width: .3; opacity: .8; }
+.naut-moon { fill: currentColor; opacity: .88; }
+.naut-meridian { fill: currentColor; opacity: .85; }
+.naut-sky-spin { transform-origin: 0 0; animation: sci-cw 900s linear infinite; }
+
+.dial-sci-arc { fill: none; stroke: currentColor; stroke-width: 1.25; opacity: .78; stroke-linecap: butt; }
+.dial-sci-arc-thin { fill: none; stroke: currentColor; stroke-width: .4; opacity: .35; stroke-linecap: butt; }
+.dial-sci-notch { stroke: currentColor; stroke-width: .9; opacity: .58; }
+.dial-sci-node { fill: currentColor; opacity: .62; }
+.dial-sci-reticle { fill: none; stroke: currentColor; stroke-width: .4; stroke-dasharray: 2 3; opacity: .28; }
+.dial-sci-caliper { stroke: currentColor; stroke-width: .7; opacity: .55; }
+.dial-sci-hex { fill: none; stroke: currentColor; stroke-width: .55; opacity: .35; }
+.sci-spin-outer { transform-origin: 0 0; animation: sci-cw 1800s linear infinite; }
+.sci-spin-cw { transform-origin: 0 0; animation: sci-cw 120s linear infinite; }
+.sci-spin-ccw { transform-origin: 0 0; animation: sci-ccw 90s linear infinite; }
+.sci-spin-inner { transform-origin: 0 0; animation: sci-cw 48s linear infinite; }
+.sci-pulse { animation: sci-pulse 5s ease-in-out infinite alternate; }
+@keyframes sci-cw { to { transform: rotate(360deg); } }
+@keyframes sci-ccw { to { transform: rotate(-360deg); } }
+@keyframes sci-pulse { from { opacity: .22; } to { opacity: .48; } }
+
+.dial-min-ring { stroke-width: .5; opacity: .35; }
+.tick-min-cardinal { stroke: currentColor; stroke-width: 1.5; stroke-linecap: butt; opacity: .9; }
+.tick-min-hour { stroke: currentColor; stroke-width: .95; stroke-linecap: butt; opacity: .78; }
+
+.dial-goth-outer { stroke-width: 1.35; opacity: .8; }
+.dial-goth-arch { fill: none; stroke: currentColor; stroke-width: .55; opacity: .48; }
+.dial-rose { opacity: .17; }
+.dial-rose-ring { fill: none; stroke: currentColor; stroke-width: .45; }
+.dial-rose-spoke { stroke: currentColor; stroke-width: .4; }
+.dial-rose-petal { fill: none; stroke: currentColor; stroke-width: .5; }
+
+/* Analog hands */
 .hand-h, .hand-m, .hand-s { stroke: currentColor; stroke-linecap: round; }
 .hand-h { stroke-width: 4; }
 .hand-m { stroke-width: 2.4; }
 .hand-s { stroke-width: 1; opacity: .6; }
+.hand-s-fine { stroke-width: .5; opacity: .65; }
+.hand-fill { fill: currentColor; }
+.hand-facet-hi { fill: currentColor; opacity: .95; }
+.hand-facet-lo { fill: currentColor; opacity: .52; }
+.hand-cutout { fill: var(--bg); }
+.hand-ridge { stroke: var(--bg); stroke-width: .25; opacity: .32; }
+.hand-spine { stroke: currentColor; stroke-width: .4; stroke-linecap: round; opacity: .68; }
+.hand-inlay { stroke: var(--bg); stroke-width: .42; stroke-linecap: butt; opacity: .55; }
+.hand-inlay-thin { stroke: var(--bg); stroke-width: .28; stroke-linecap: butt; opacity: .45; }
+.hand-filigree { fill: none; stroke: currentColor; stroke-width: .72; stroke-linecap: round; stroke-linejoin: round; }
+.hand-filigree-fine { fill: none; stroke: currentColor; stroke-width: .42; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.hand-s-fill { fill: currentColor; opacity: .68; }
+.hand-s-ring { fill: none; stroke: currentColor; stroke-width: .65; opacity: .65; }
+.hand-s-reticle { fill: var(--bg); stroke: currentColor; stroke-width: .6; opacity: .75; }
+.hand-s-min { stroke-width: .55; opacity: .78; }
+.hand-s-dot { fill: currentColor; opacity: .85; }
 .pin-outer { fill: currentColor; }
 .pin-inner { fill: var(--bg); }
 
@@ -569,7 +663,7 @@ body {
 :root[data-theme="light"] .tw, :root[data-tone="light"] .tw { box-shadow: none; }
 @keyframes twinkle { from { opacity: .08; } to { opacity: .95; } }
 /* Under the open event card the sky is blurred anyway; don't make the blur redo itself. */
-:root:has(#card-overlay.active) :is(.tw, .sky-turn) { animation-play-state: paused; }
+:root:has(#card-overlay.active) :is(.tw, .sky-turn, .sci-spin-outer, .sci-spin-cw, .sci-spin-ccw, .sci-spin-inner, .sci-pulse, .naut-sky-spin) { animation-play-state: paused; }
 .meteor {
     position: absolute;
     left: 0; top: 0;
@@ -1067,6 +1161,37 @@ body {
     .face-thumb { aspect-ratio: auto; padding: 12px 2px; font-size: var(--text-xs); }
 }
 
+/* Analog style settings: preset chips + independent Dial / Hands grids */
+.analog-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.analog-presets .chip {
+    --ls: .12em;
+    --py: .66em;
+    --px: .4em;
+    min-width: 0;
+    font-size: clamp(.62rem, 3.3cqi, var(--text-xs));
+    text-align: center;
+    white-space: nowrap;
+}
+.analog-sub { display: grid; gap: 6px; }
+.analog-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--hover);
+}
+.analog-grid .seg-btn {
+    --ls: .1em;
+    --py: .68em;
+    --px: .35em;
+    font-size: clamp(.62rem, 3.3cqi, var(--text-xs));
+}
+@container (max-width: 310px) {
+    .analog-presets, .analog-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
 .photo-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 5px; }
 .photo-thumb {
     position: relative;
@@ -1223,7 +1348,7 @@ body {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
 }
-:root[data-perf="low"] :is(.tw, .sky-turn, .sat-spin) { animation: none; }
+:root[data-perf="low"] :is(.tw, .sky-turn, .sat-spin, .sci-spin-outer, .sci-spin-cw, .sci-spin-ccw, .sci-spin-inner, .sci-pulse, .naut-sky-spin) { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
     .view.active, .face { animation: none !important; }
@@ -1231,6 +1356,6 @@ body {
     .app.ringing .face .time-btn, .app.ringing-timer #timer-display, .app.ringing-timer .tf-time, .app.ringing-alarm #alarm-edit,
     .app.ring-here .view.active .heading { animation: none; }
     .timer-face { animation: none; }
-    .sky-turn, .tw, .sat-spin { animation: none !important; }
+    .sky-turn, .tw, .sat-spin, .sci-spin-outer, .sci-spin-cw, .sci-spin-ccw, .sci-spin-inner, .sci-pulse, .naut-sky-spin { animation: none !important; }
     .tf-done .cel-glow { animation: none; opacity: .35; }
 }

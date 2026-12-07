@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-face="ring" data-size="m" data-format="24" data-seconds="true" data-mode="clock">
+<html lang="en" data-theme="dark" data-face="ring" data-analog-dial="classic" data-analog-hands="classic" data-size="m" data-format="24" data-seconds="true" data-mode="clock">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -44,7 +44,7 @@
          the date here whenever clock.css changes. clock.js below has no ?v=
          (a Cloudflare purge is used instead); if it gets one again, clock.js
          passes it on to js/card.js. card.js pins its own card.css version. -->
-    <link rel="stylesheet" href="/clock/css/clock.css?v=20260930">
+    <link rel="stylesheet" href="/clock/css/clock.css?v=20261207">
 
     <!-- Apply saved look before first paint (no theme/face flash). clock.js
          owns the settings; this only mirrors them onto <html>. The custom
@@ -78,6 +78,8 @@
             d.setAttribute('data-tone', luminance(bg) < .179 ? 'dark' : 'light');
         }
         if (face) d.setAttribute('data-face', face);
+        if (s.analogDial) d.setAttribute('data-analog-dial', s.analogDial);
+        if (s.analogHands) d.setAttribute('data-analog-hands', s.analogHands);
         if (s.size) d.setAttribute('data-size', s.size);
         if (s.seconds === false) d.setAttribute('data-seconds', 'false');
         if (typeof s.bgOpacity === 'number') d.style.setProperty('--bg-opacity', s.bgOpacity);
@@ -183,16 +185,20 @@
             <!-- Analog -->
             <div class="face face-analog" data-face-id="analog">
                 <div class="dial-wrap">
-                    <svg viewBox="-100 -100 200 200" aria-hidden="true">
-                        <circle class="dial-ring" r="94"/>
-                        <circle class="dial-ring dial-ring-inner" r="88"/>
-                        <g id="analog-ticks"></g>
-                        <g id="analog-numerals"></g>
-                        <line class="hand-h" id="analog-h" x1="0" y1="0" x2="0" y2="-52"/>
-                        <line class="hand-m" id="analog-m" x1="0" y1="0" x2="0" y2="-78"/>
-                        <line class="hand-s sec-el" id="analog-s" x1="0" y1="14" x2="0" y2="-82"/>
-                        <circle class="pin-outer" r="3.5"/>
-                        <circle class="pin-inner" r="1.2"/>
+                    <svg id="analog-svg" viewBox="-100 -100 200 200" aria-hidden="true">
+                        <g id="analog-dial">
+                            <circle class="dial-ring" r="94"/>
+                            <circle class="dial-ring dial-ring-inner" r="88"/>
+                            <g id="analog-ticks"></g>
+                            <g id="analog-numerals"></g>
+                        </g>
+                        <g id="analog-h"><line class="hand-h" x1="0" y1="0" x2="0" y2="-52"/></g>
+                        <g id="analog-m"><line class="hand-m" x1="0" y1="0" x2="0" y2="-78"/></g>
+                        <g id="analog-s" class="sec-el"><line class="hand-s" x1="0" y1="14" x2="0" y2="-82"/></g>
+                        <g id="analog-pin">
+                            <circle class="pin-outer" r="3.5"/>
+                            <circle class="pin-inner" r="1.2"/>
+                        </g>
                     </svg>
                 </div>
                 <button class="date-link" data-card id="analog-date" data-i18n-title="make_card" title="Create an event card"></button>
@@ -366,6 +372,42 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="1 2"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5" class="fill"/><circle cx="17" cy="12" r="1" class="fill"/></svg>
                     <span data-i18n="face_celestial">Celestial</span>
                 </button>
+            </div>
+        </div>
+
+        <!-- Shown only when the Analog face is chosen (and hidden by default
+             so an older cached clock.js never shows controls that do nothing). -->
+        <div class="field" id="analog-field" hidden>
+            <span class="field-label" data-i18n="analog_style">Analog style</span>
+            <div class="analog-presets" id="analog-presets">
+                <button class="chip" data-analog-preset="classic" data-i18n="style_classic">Classic</button>
+                <button class="chip" data-analog-preset="artdeco" data-i18n="style_artdeco">Art Deco</button>
+                <button class="chip" data-analog-preset="nautical" data-i18n="style_nautical">Nautical</button>
+                <button class="chip" data-analog-preset="scifi" data-i18n="style_scifi">Sci-Fi</button>
+                <button class="chip" data-analog-preset="minimalist" data-i18n="style_minimalist">Minimalist</button>
+                <button class="chip" data-analog-preset="gothic" data-i18n="style_gothic">Gothic</button>
+            </div>
+            <div class="analog-sub">
+                <span class="sub-label" data-i18n="analog_dial">Dial</span>
+                <div class="analog-grid">
+                    <button class="seg-btn" data-set="analogDial=classic" data-i18n="style_classic">Classic</button>
+                    <button class="seg-btn" data-set="analogDial=artdeco" data-i18n="style_artdeco">Art Deco</button>
+                    <button class="seg-btn" data-set="analogDial=nautical" data-i18n="style_nautical">Nautical</button>
+                    <button class="seg-btn" data-set="analogDial=scifi" data-i18n="style_scifi">Sci-Fi</button>
+                    <button class="seg-btn" data-set="analogDial=minimalist" data-i18n="style_minimalist">Minimalist</button>
+                    <button class="seg-btn" data-set="analogDial=gothic" data-i18n="style_gothic">Gothic</button>
+                </div>
+            </div>
+            <div class="analog-sub">
+                <span class="sub-label" data-i18n="analog_hands">Hands</span>
+                <div class="analog-grid">
+                    <button class="seg-btn" data-set="analogHands=classic" data-i18n="style_classic">Classic</button>
+                    <button class="seg-btn" data-set="analogHands=artdeco" data-i18n="style_artdeco">Art Deco</button>
+                    <button class="seg-btn" data-set="analogHands=nautical" data-i18n="style_nautical">Nautical</button>
+                    <button class="seg-btn" data-set="analogHands=scifi" data-i18n="style_scifi">Sci-Fi</button>
+                    <button class="seg-btn" data-set="analogHands=minimalist" data-i18n="style_minimalist">Minimalist</button>
+                    <button class="seg-btn" data-set="analogHands=gothic" data-i18n="style_gothic">Gothic</button>
+                </div>
             </div>
         </div>
 
